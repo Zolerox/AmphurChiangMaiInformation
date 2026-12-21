@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36637334/README.md)
 # คู่มือการติดตั้งและใช้งาน: ทำเนียบผู้ประสานงาน ปศุสัตว์อำเภอ จ.เชียงใหม่ (25 อำเภอ)
 
 ชุดไฟล์นี้ประกอบด้วยเว็บแอปแบบ **PWA (Progressive Web App)** ที่เชื่อมต่อฐานข้อมูลกับ **Google Sheets** ผ่าน **Google Apps Script** และนำขึ้น **GitHub Pages** เพื่อให้ติดตั้งเป็นแอปใช้งานบนคอมพิวเตอร์, Android และ iPhone ได้ทันที
