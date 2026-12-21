@@ -172,9 +172,10 @@
               <i id="quickSyncIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             </button>
           </div>
-          <button type="button" id="btnToggleDemo" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/50 transition cursor-pointer">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span id="btnToggleDemoLabel">โหลดข้อมูลตัวอย่าง</span>
+          <button type="button" id="btnUploadNow" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-emerald-950 shadow-sm transition cursor-pointer">
+            <i id="uploadNowIcon" data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            <span id="btnUploadNowLabel">บันทึกและอัปโหลด</span>
+            <span id="unsyncedBadge" class="hidden w-2 h-2 rounded-full bg-rose-600"></span>
           </button>
           <button type="button" id="btnImportJson" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>
@@ -235,17 +236,6 @@
         </div>
       </div>
     </section>
-
-    <!-- Demo Banner -->
-    <div id="demoBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
-      <div class="flex items-center gap-2">
-        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
-        <span>กำลังแสดง <strong>ข้อมูลตัวอย่างสมมติ</strong> สำหรับทดลองค้นหาและใช้งาน สามารถแก้ไขหรือล้างข้อมูลตัวอย่างได้ทันที</span>
-      </div>
-      <button type="button" id="btnClearDemoBanner" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-200/80 hover:bg-amber-300/80 text-amber-950 transition cursor-pointer">
-        ล้างข้อมูลตัวอย่าง
-      </button>
-    </div>
 
     <!-- Toolbar: District Dropdown + Search + Filters + View Switcher -->
     <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -769,14 +759,15 @@
       let state = {
         districts: {},
         selectedDistrictId: 'TH5001',
-        isDemo: false,
+        hasUnsyncedChanges: false,
+        isUploading: false,
         searchQuery: '',
         categoryFilter: 'all',
         statusFilter: 'all',
         viewMode: 'map', // 'map' | 'contacts'
         editingContactId: null,
         pendingPhotoDataUrl: '',
-        gasUrl: 'https://script.google.com/macros/s/AKfycbyLeXe83NaHsjDSS0Mf1T6cGj0VP1Ic2BQdjoV9Drd-gs4gnobfNqK0JXs2oWRna4Ciyg/exec',
+        gasUrl: '',
         autoSyncEnabled: true,
         autoSyncSeconds: 20,
         lastSyncTime: '',
@@ -842,7 +833,6 @@
                   };
                 }
               });
-              state.isDemo = Boolean(parsed.isDemo);
             }
           }
         } catch (err) {}
@@ -852,7 +842,6 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
             districts: state.districts,
-            isDemo: state.isDemo,
             updatedAt: new Date().toISOString()
           }));
         } catch (err) {
@@ -949,9 +938,8 @@
         const nextSerialized = JSON.stringify(next);
         state.lastSyncTime = formatTimeNow();
 
-        if (prevSerialized !== nextSerialized || state.isDemo) {
+        if (prevSerialized !== nextSerialized) {
           state.districts = next;
-          state.isDemo = false;
           saveState();
           renderAll();
         } else {
@@ -1000,18 +988,54 @@
           });
       }
 
+      function updateUploadButtonUi() {
+        const btn = document.getElementById('btnUploadNow');
+        const label = document.getElementById('btnUploadNowLabel');
+        const badge = document.getElementById('unsyncedBadge');
+        if (!btn || !label || !badge) return;
+        if (state.isUploading) {
+          label.textContent = 'กำลังอัปโหลด...';
+          badge.classList.add('hidden');
+        } else if (state.hasUnsyncedChanges) {
+          label.textContent = 'บันทึกและอัปโหลด';
+          badge.classList.remove('hidden');
+        } else {
+          label.textContent = 'บันทึกและอัปโหลด';
+          badge.classList.add('hidden');
+        }
+      }
+
       function pushToGoogleSheet(action, payload) {
+        state.hasUnsyncedChanges = true;
+        updateUploadButtonUi();
         if (isInsideAppsScript()) {
+          state.isUploading = true;
+          updateUploadButtonUi();
           try {
             window.google.script.run
+              .withSuccessHandler(function () {
+                state.isUploading = false;
+                state.hasUnsyncedChanges = false;
+                state.lastSyncTime = formatTimeNow();
+                updateUploadButtonUi();
+                updateSheetStatusUi();
+                showToast('อัปโหลดขึ้น Google Sheet เรียบร้อย คนอื่นเห็นได้ทันที', 'success');
+              })
               .withFailureHandler(function () {
-                showToast('บันทึกในเครื่องแล้ว แต่ซิงค์ Google Sheet ไม่สำเร็จ', 'error');
+                state.isUploading = false;
+                updateUploadButtonUi();
+                showToast('บันทึกในเครื่องแล้ว กดปุ่ม "บันทึกและอัปโหลด" เพื่อลองส่งใหม่', 'error');
               })
               .apiHandleMutation({ action: action, payload: payload });
-          } catch (e) {}
+          } catch (e) {
+            state.isUploading = false;
+            updateUploadButtonUi();
+          }
           return;
         }
         if (!state.gasUrl) return;
+        state.isUploading = true;
+        updateUploadButtonUi();
         fetch(state.gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1019,12 +1043,127 @@
         })
           .then(function (r) { return r.json(); })
           .then(function (res) {
+            state.isUploading = false;
             if (res && res.ok) {
-              showToast('ซิงค์ข้อมูลขึ้น Google Sheet แล้ว', 'success');
+              state.hasUnsyncedChanges = false;
+              state.lastSyncTime = formatTimeNow();
+              updateSheetStatusUi();
+              showToast('อัปโหลดขึ้น Google Sheet เรียบร้อย คนอื่นเห็นได้ทันที', 'success');
+            } else {
+              showToast('บันทึกในเครื่องแล้ว แต่ไม่สามารถอัปโหลดขึ้น Google Sheet ได้', 'error');
             }
+            updateUploadButtonUi();
           })
           .catch(function () {
-            showToast('บันทึกในเครื่องแล้ว (ไม่สามารถซิงค์ขึ้น Google Sheet ขณะนี้)', 'info');
+            state.isUploading = false;
+            updateUploadButtonUi();
+            showToast('บันทึกในเครื่องแล้ว กดปุ่ม "บันทึกและอัปโหลด" เพื่ออัปโหลดขึ้นระบบ', 'info');
+          });
+      }
+
+      function uploadAllToGoogleSheet(specificDistrictId) {
+        saveState();
+        if (!isInsideAppsScript() && !state.gasUrl) {
+          showToast('กรุณาเชื่อมต่อ Google Sheet (Web App URL) ก่อนอัปโหลดให้คนอื่นเห็น', 'error');
+          document.getElementById('gasUrlInput').value = '';
+          document.getElementById('autoSyncToggle').checked = state.autoSyncEnabled;
+          document.getElementById('autoSyncIntervalSelect').value = String(state.autoSyncSeconds);
+          updateSheetStatusUi();
+          document.getElementById('sheetSyncModal').classList.remove('hidden');
+          return;
+        }
+        if (state.isUploading) return;
+
+        const targetIds = specificDistrictId
+          ? [specificDistrictId]
+          : CHIANG_MAI_DISTRICTS.map(function (d) { return d.id; });
+
+        const officesPayload = [];
+        const contactsPayload = [];
+        targetIds.forEach(function (did) {
+          const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === did; });
+          const rec = state.districts[did];
+          if (!rec) return;
+          officesPayload.push({
+            district_id: did,
+            address: rec.address || '',
+            office_phone: rec.officePhone || '',
+            lat: rec.lat || '',
+            lng: rec.lng || '',
+            map_url: rec.mapUrl || ''
+          });
+          rec.contacts.forEach(function (c) {
+            contactsPayload.push({
+              contact_id: c.id,
+              district_id: did,
+              district_name: meta ? meta.name : '',
+              category: c.category || 'other',
+              name: c.name || '',
+              role: c.role || '',
+              phone: c.phone || '',
+              line_id: c.lineId || '',
+              note: c.note || '',
+              photo_base64: c.photo || ''
+            });
+          });
+        });
+
+        const payload = {
+          scope: specificDistrictId ? 'district' : 'all',
+          district_id: specificDistrictId || '',
+          offices: officesPayload,
+          contacts: contactsPayload
+        };
+
+        state.isUploading = true;
+        updateUploadButtonUi();
+        showToast('กำลังบันทึกและอัปโหลดข้อมูลขึ้น Google Sheet...', 'info');
+
+        if (isInsideAppsScript()) {
+          window.google.script.run
+            .withSuccessHandler(function (res) {
+              state.isUploading = false;
+              if (res && res.ok) {
+                state.hasUnsyncedChanges = false;
+                state.lastSyncTime = formatTimeNow();
+                updateSheetStatusUi();
+                showToast('อัปโหลดข้อมูลเรียบร้อยแล้ว ทุกคนเห็นข้อมูลล่าสุดแบบเรียลไทม์', 'success');
+              } else {
+                showToast('อัปโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+              }
+              updateUploadButtonUi();
+            })
+            .withFailureHandler(function () {
+              state.isUploading = false;
+              updateUploadButtonUi();
+              showToast('ไม่สามารถอัปโหลดขึ้น Google Sheet ได้', 'error');
+            })
+            .apiHandleMutation({ action: 'syncAll', payload: payload });
+          return;
+        }
+
+        fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncAll', payload: payload })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            state.isUploading = false;
+            if (res && res.ok) {
+              state.hasUnsyncedChanges = false;
+              state.lastSyncTime = formatTimeNow();
+              updateSheetStatusUi();
+              showToast('อัปโหลดข้อมูลเรียบร้อยแล้ว ทุกคนเห็นข้อมูลล่าสุดแบบเรียลไทม์', 'success');
+            } else {
+              showToast('อัปโหลดไม่สำเร็จ กรุณาอัปเดตโค้ด Code.gs และ Deploy ใหม่', 'error');
+            }
+            updateUploadButtonUi();
+          })
+          .catch(function () {
+            state.isUploading = false;
+            updateUploadButtonUi();
+            showToast('เชื่อมต่อ Google Sheet ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือ Web App URL', 'error');
           });
       }
 
@@ -1134,133 +1273,6 @@
       function closeConfirm() {
         document.getElementById('confirmModal').classList.add('hidden');
         confirmCallback = null;
-      }
-
-      // Demo Data
-      function createDemoAvatarSvg(initials, bgHex) {
-        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'
-          + '<rect width="120" height="120" rx="60" fill="' + bgHex + '"/>'
-          + '<text x="60" y="68" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#ffffff">'
-          + initials + '</text></svg>';
-        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      }
-
-      function loadDemoData() {
-        const fresh = initEmptyDistricts();
-
-        fresh['TH5001'] = {
-          address: 'ตัวอย่างที่อยู่: ศูนย์ราชการ ต.ช้างเผือก อ.เมืองเชียงใหม่ จ.เชียงใหม่ 50000 (ข้อมูลสมมติ)',
-          officePhone: '053-000-001',
-          lat: '18.7904',
-          lng: '98.9847',
-          mapUrl: '',
-          contacts: [
-            {
-              id: generateId(),
-              category: 'movement',
-              name: 'ตัวอย่าง: สพ.ญ. กนกวรรณ (สมมติ)',
-              role: 'นายสัตวแพทย์ปฏิบัติการ',
-              phone: '081-000-0101',
-              lineId: 'sample_cm_move',
-              note: 'ประสานงานเคลื่อนย้ายสัตว์/ซากสัตว์ (ตัวอย่าง)',
-              photo: createDemoAvatarSvg('กน', '#047857')
-            },
-            {
-              id: generateId(),
-              category: 'cooperation',
-              name: 'ตัวอย่าง: นายธนพล (สมมติ)',
-              role: 'เจ้าพนักงานสัตวบาล',
-              phone: '081-000-0102',
-              lineId: 'sample_cm_coop',
-              note: 'ประสานงานขอความร่วมมือและโครงการ',
-              photo: createDemoAvatarSvg('ธพ', '#0369a1')
-            }
-          ]
-        };
-
-        fresh['TH5007'] = {
-          address: 'ตัวอย่างที่อยู่: ที่ว่าการอำเภอแม่ริม ต.ริมใต้ อ.แม่ริม จ.เชียงใหม่ 50180 (ข้อมูลสมมติ)',
-          officePhone: '053-000-007',
-          lat: '18.9139',
-          lng: '98.9450',
-          mapUrl: '',
-          contacts: [
-            {
-              id: generateId(),
-              category: 'movement',
-              name: 'ตัวอย่าง: นายสุชาติ (สมมติ)',
-              role: 'สัตวแพทย์ชำนาญงาน',
-              phone: '089-000-0701',
-              lineId: 'sample_maerim_01',
-              note: 'ออกใบอนุญาตเคลื่อนย้ายสัตว์',
-              photo: createDemoAvatarSvg('สช', '#0f766e')
-            },
-            {
-              id: generateId(),
-              category: 'other',
-              name: 'ตัวอย่าง: นางสาวพิมพา (สมมติ)',
-              role: 'เจ้าหน้าที่ธุรการ',
-              phone: '089-000-0702',
-              lineId: 'sample_maerim_admin',
-              note: 'งานสารบรรณและประสานงานทั่วไป',
-              photo: createDemoAvatarSvg('พพ', '#b45309')
-            }
-          ]
-        };
-
-        fresh['TH5009'] = {
-          address: 'ตัวอย่างที่อยู่: ต.เวียง อ.ฝาง จ.เชียงใหม่ 50110 (ข้อมูลสมมติ)',
-          officePhone: '',
-          lat: '19.9189',
-          lng: '99.2136',
-          mapUrl: '',
-          contacts: [
-            {
-              id: generateId(),
-              category: 'movement',
-              name: 'ตัวอย่าง: นายกิตติ (สมมติ)',
-              role: 'ปศุสัตว์อำเภอ',
-              phone: '082-000-0901',
-              lineId: 'sample_fang_vet',
-              note: 'ติดต่อได้ทั้งเบอร์โทรและ LINE',
-              photo: createDemoAvatarSvg('กต', '#065f46')
-            }
-          ]
-        };
-
-        fresh['TH5013'] = {
-          address: 'ตัวอย่างที่อยู่: ต.สันกำแพง อ.สันกำแพง จ.เชียงใหม่ 50130 (ข้อมูลสมมติ)',
-          officePhone: '053-000-013',
-          lat: '',
-          lng: '',
-          mapUrl: '',
-          contacts: [
-            {
-              id: generateId(),
-              category: 'cooperation',
-              name: 'ตัวอย่าง: นางสาวอารยา (สมมติ)',
-              role: 'นักวิชาการสัตวบาล',
-              phone: '086-000-1301',
-              lineId: 'sample_skp_coop',
-              note: 'ตัวอย่างกรอกเฉพาะบางด้าน ไม่ต้องกรอกครบ',
-              photo: ''
-            }
-          ]
-        };
-
-        state.districts = fresh;
-        state.isDemo = true;
-        saveState();
-        renderAll();
-        showToast('โหลดข้อมูลตัวอย่างสมมติ 4 อำเภอแล้ว', 'info');
-      }
-
-      function clearAllDataToEmpty() {
-        state.districts = initEmptyDistricts();
-        state.isDemo = false;
-        saveState();
-        renderAll();
-        showToast('ล้างข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นแล้ว', 'info');
       }
 
       // Filtering
@@ -1677,15 +1689,7 @@
         document.getElementById('statTotalContacts').textContent = totalContacts;
         document.getElementById('statTotalGps').textContent = gpsCount;
 
-        const demoBanner = document.getElementById('demoBanner');
-        const demoLabel = document.getElementById('btnToggleDemoLabel');
-        if (state.isDemo) {
-          demoBanner.classList.remove('hidden');
-          demoLabel.textContent = 'ล้างข้อมูลตัวอย่าง';
-        } else {
-          demoBanner.classList.add('hidden');
-          demoLabel.textContent = 'โหลดข้อมูลตัวอย่าง';
-        }
+        updateUploadButtonUi();
         updateSheetStatusUi();
       }
 
@@ -1836,6 +1840,9 @@
               + '</div>'
               + '<h2 class="text-lg font-bold truncate mt-1">สำนักงานปศุสัตว์อำเภอ' + escapeHtml(meta.name) + '</h2>'
             + '</div>'
+            + '<button type="button" data-action="upload-district" data-district-id="' + meta.id + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold shadow-sm transition cursor-pointer shrink-0">'
+              + '<i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i><span>บันทึก/อัปโหลดเรียลไทม์</span>'
+            + '</button>'
           + '</div>'
           + '<div class="p-4 space-y-4 max-h-[540px] overflow-y-auto custom-scrollbar">'
             + officeSectionHtml
@@ -2142,7 +2149,9 @@
           try {
             const parsed = JSON.parse(e.target.result);
             if (applyRemotePayload(parsed)) {
-              showToast('นำเข้าข้อมูล JSON เรียบร้อยแล้ว', 'success');
+              state.hasUnsyncedChanges = true;
+              updateUploadButtonUi();
+              showToast('นำเข้าข้อมูล JSON แล้ว กด "บันทึกและอัปโหลด" เพื่อส่งขึ้น Google Sheet', 'success');
             } else {
               showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
             }
@@ -2300,21 +2309,9 @@
           }
         });
 
-        // Demo Toggle
-        document.getElementById('btnToggleDemo').addEventListener('click', function () {
-          if (state.isDemo) {
-            openConfirm('ล้างข้อมูลตัวอย่าง', 'ต้องการล้างข้อมูลตัวอย่างทั้งหมดเพื่อเริ่มกรอกข้อมูลจริงใช่หรือไม่?', clearAllDataToEmpty);
-          } else {
-            const hasExisting = CHIANG_MAI_DISTRICTS.some(function (d) { return districtHasAnyData(state.districts[d.id]); });
-            if (hasExisting) {
-              openConfirm('โหลดข้อมูลตัวอย่าง', 'การโหลดข้อมูลตัวอย่างจะแทนที่ข้อมูลปัจจุบันในหน้านี้ ยืนยันหรือไม่?', loadDemoData);
-            } else {
-              loadDemoData();
-            }
-          }
-        });
-        document.getElementById('btnClearDemoBanner').addEventListener('click', function () {
-          openConfirm('ล้างข้อมูลตัวอย่าง', 'ต้องการล้างข้อมูลตัวอย่างทั้งหมดใช่หรือไม่?', clearAllDataToEmpty);
+        // Save & Upload Now Button (Real-time sync to Google Sheet)
+        document.getElementById('btnUploadNow').addEventListener('click', function () {
+          uploadAllToGoogleSheet(null);
         });
 
         // Export & Import
@@ -2342,7 +2339,9 @@
           if (!btn) return;
           const action = btn.getAttribute('data-action');
 
-          if (action === 'open-office-modal') {
+          if (action === 'upload-district') {
+            uploadAllToGoogleSheet(btn.getAttribute('data-district-id') || state.selectedDistrictId);
+          } else if (action === 'open-office-modal') {
             openOfficeModal(btn.getAttribute('data-district-id') || state.selectedDistrictId);
           } else if (action === 'jump-district') {
             const did = btn.getAttribute('data-district-id');
