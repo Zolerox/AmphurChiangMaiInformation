@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ปศุสัตว์ ชม." />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>สมุดรายชื่อผู้ประสานงาน สำนักงานปศุสัตว์อำเภอ จังหวัดเชียงใหม่ (25 อำเภอ)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Noto Sans Thai', 'Sarabun', 'Inter', 'Tahoma', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .sync-spinning {
+      animation: spinSlow 0.8s linear infinite;
+    }
+    #chiangmaiMap {
+      height: 500px;
+      width: 100%;
+      z-index: 1;
+    }
+    @media (max-width: 1023px) {
+      #chiangmaiMap {
+        height: 380px;
+      }
+    }
+    .district-map-label {
+      background: transparent;
+      border: none;
+    }
+    .district-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+      border: 1.5px solid #ffffff;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+    .district-pill:hover {
+      transform: scale(1.08);
+    }
+    .district-pill-empty {
+      background-color: rgba(255, 255, 255, 0.94);
+      color: #334155;
+      border-color: #94a3b8;
+    }
+    .district-pill-filled {
+      background-color: #059669;
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+    .district-pill-selected {
+      background-color: #064e3b;
+      color: #ffffff;
+      border-color: #fde047;
+      box-shadow: 0 0 0 3px rgba(6, 78, 59, 0.35), 0 4px 10px rgba(0, 0, 0, 0.3);
+      transform: scale(1.1);
+    }
+    .choropleth-label {
+      background: transparent;
+      border: none;
+      pointer-events: none;
+    }
+    .choropleth-label-text {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      text-align: center;
+      text-shadow:
+        -1px -1px 0 rgba(255,255,255,0.92),
+         1px -1px 0 rgba(255,255,255,0.92),
+        -1px  1px 0 rgba(255,255,255,0.92),
+         1px  1px 0 rgba(255,255,255,0.92),
+         0px  1px 3px rgba(255,255,255,0.95);
+      transform: translate(-50%, -50%);
+      display: inline-block;
+    }
+    .choropleth-label-selected {
+      color: #ffffff;
+      background-color: #064e3b;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      border: 1.5px solid #fde047;
+      text-shadow: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+    }
+    .leaflet-container {
+      background: radial-gradient(circle at 50% 45%, #f8fafc 0%, #e2e8f0 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-emerald-800 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-6 h-6 text-emerald-100"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold leading-tight truncate">
+              ทำเนียบผู้ประสานงาน ปศุสัตว์อำเภอ จ.เชียงใหม่
+            </h1>
+            <p class="text-xs text-emerald-100/90 truncate">
+              เลือกจากแผนที่หรือ Dropdown • เบอร์โทร • LINE ID • รูปบุคคล • GPS ทั้ง 25 อำเภอ
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex items-center rounded-lg bg-emerald-950/60 border border-emerald-400/40 overflow-hidden">
+            <button type="button" id="btnSheetSyncModal" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:bg-emerald-950/90 transition cursor-pointer">
+              <span id="sheetStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="sheetStatusLabel">เชื่อมต่อ Google Sheet</span>
+            </button>
+            <button type="button" id="btnQuickSync" class="px-2 py-1.5 border-l border-emerald-400/30 hover:bg-emerald-900/90 text-emerald-100 transition cursor-pointer" title="ซิงค์ข้อมูลล่าสุดจาก Google Sheet ทันที" aria-label="ซิงค์ข้อมูลล่าสุด">
+              <i id="quickSyncIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <button type="button" id="btnToggleDemo" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/50 transition cursor-pointer">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span id="btnToggleDemoLabel">โหลดข้อมูลตัวอย่าง</span>
+          </button>
+          <button type="button" id="btnImportJson" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>นำเข้า JSON</span>
+          </button>
+          <button type="button" id="btnExportMenu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-emerald-900 hover:bg-emerald-50 shadow-sm transition cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>ส่งออกข้อมูล</span>
+          </button>
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
+
+    <!-- Stats Row -->
+    <section aria-label="สรุปข้อมูล" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+          <i data-lucide="map" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500">อำเภอทั้งหมด</p>
+          <p class="text-lg font-bold text-slate-900"><span id="statTotalDistricts">25</span> <span class="text-xs font-normal text-slate-500">อำเภอ</span></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500">อำเภอที่มีข้อมูลแล้ว</p>
+          <p class="text-lg font-bold text-slate-900"><span id="statFilledDistricts">0</span> <span class="text-xs font-normal text-slate-500">/ 25</span></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500">ผู้รับผิดชอบที่บันทึก</p>
+          <p class="text-lg font-bold text-slate-900"><span id="statTotalContacts">0</span> <span class="text-xs font-normal text-slate-500">รายชื่อ</span></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center shrink-0">
+          <i data-lucide="map-pin" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500">บันทึกพิกัด GPS แล้ว</p>
+          <p class="text-lg font-bold text-slate-900"><span id="statTotalGps">0</span> <span class="text-xs font-normal text-slate-500">/ 25</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Demo Banner -->
+    <div id="demoBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+      <div class="flex items-center gap-2">
+        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span>กำลังแสดง <strong>ข้อมูลตัวอย่างสมมติ</strong> สำหรับทดลองค้นหาและใช้งาน สามารถแก้ไขหรือล้างข้อมูลตัวอย่างได้ทันที</span>
+      </div>
+      <button type="button" id="btnClearDemoBanner" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-200/80 hover:bg-amber-300/80 text-amber-950 transition cursor-pointer">
+        ล้างข้อมูลตัวอย่าง
+      </button>
+    </div>
+
+    <!-- Toolbar: District Dropdown + Search + Filters + View Switcher -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+        <!-- District Dropdown -->
+        <div class="lg:col-span-4">
+          <label for="districtDropdown" class="block text-[11px] font-semibold text-slate-500 mb-1">เลือกอำเภอ (Dropdown ครบ 25 อำเภอ)</label>
+          <div class="relative">
+            <i data-lucide="map-pin" class="w-4 h-4 text-emerald-700 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <select id="districtDropdown" class="w-full pl-9 pr-8 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition cursor-pointer">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Search Input -->
+        <div class="lg:col-span-5">
+          <label for="searchInput" class="block text-[11px] font-semibold text-slate-500 mb-1">ค้นหาด่วน (ชื่ออำเภอ, ผู้รับผิดชอบ, เบอร์โทร, LINE ID)</label>
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="พิมพ์ชื่ออำเภอ, เบอร์โทร, LINE ID..."
+              class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-slate-50/50 focus:bg-white transition"
+            />
+            <button type="button" id="btnClearSearch" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="ล้างคำค้นหา">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- View Switcher -->
+        <div class="lg:col-span-3 flex flex-col">
+          <span class="block text-[11px] font-semibold text-slate-500 mb-1">มุมมองการแสดงผล</span>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 w-full">
+            <button type="button" id="viewMapBtn" class="flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-800 shadow-sm cursor-pointer">
+              <i data-lucide="map" class="w-3.5 h-3.5"></i>
+              <span>แผนที่ &amp; อำเภอ</span>
+            </button>
+            <button type="button" id="viewContactsBtn" class="flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i>
+              <span>รายชื่อทั้งหมด</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามด้านงาน">
+          <span class="text-xs font-medium text-slate-500 mr-1">ด้านงาน:</span>
+          <button type="button" data-cat-filter="all" class="cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer bg-emerald-700 text-white">
+            ทั้งหมด
+          </button>
+          <button type="button" data-cat-filter="movement" class="cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+            เคลื่อนย้ายสัตว์/ซากสัตว์
+          </button>
+          <button type="button" data-cat-filter="cooperation" class="cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+            ขอความร่วมมือ
+          </button>
+          <button type="button" data-cat-filter="other" class="cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200">
+            อื่นๆ
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-500">สถานะบนแผนที่:</span>
+          <select id="statusFilter" class="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="all">ทุกอำเภอ (25)</option>
+            <option value="filled">มีข้อมูลแล้ว</option>
+            <option value="empty">ยังไม่ได้กรอกข้อมูล</option>
+            <option value="has_gps">มีพิกัด GPS แล้ว</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map + Selected District Workspace View -->
+    <section id="mapWorkspaceSection" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Interactive Chiang Mai Choropleth Map -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="map-pinned" class="w-4 h-4 text-emerald-700"></i>
+              <span>แผนที่ Choropleth จังหวัดเชียงใหม่ (25 อำเภอ)</span>
+            </h2>
+            <p id="mapMatchSummary" class="text-[11px] text-slate-500 mt-0.5">กำลังโหลดขอบเขตอำเภอทั้ง 25 อำเภอ...</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="choroplethMetric" aria-label="เกณฑ์สีแผนที่ Choropleth" class="text-[11px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="contacts">สีตามจำนวนผู้รับผิดชอบ</option>
+              <option value="completeness">สีตามความครบถ้วนข้อมูล</option>
+            </select>
+            <button type="button" id="btnResetMapBounds" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition cursor-pointer">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              <span>ทั้งจังหวัด</span>
+            </button>
+          </div>
+        </div>
+        <div class="relative">
+          <div id="chiangmaiMap"></div>
+          <div id="mapLoadingBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 border border-slate-200 shadow-md rounded-full px-3 py-1 text-[11px] font-medium text-slate-700">
+            กำลังโหลดขอบเขตอำเภอเชียงใหม่...
+          </div>
+        </div>
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+          <div id="choroplethLegend" class="flex flex-wrap items-center gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+          <span class="text-[10px] text-slate-400">ขอบเขตอำเภอ: OpenGISData-Thailand (CC BY 4.0)</span>
+        </div>
+      </div>
+
+      <!-- Right: Selected District Detail Card -->
+      <div id="selectedDistrictPanel" class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Contacts Directory List View -->
+    <section id="contactsListSection" class="hidden space-y-3">
+      <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+        <p id="resultSummaryText">พบผู้รับผิดชอบ 0 รายชื่อ</p>
+        <p class="hidden sm:block">คลิกปุ่มแก้ไขเพื่อจัดการข้อมูลอำเภอนั้นได้ทันที</p>
+      </div>
+      <div id="contactsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <!-- Populated by JS -->
+      </div>
+      <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <i data-lucide="search-x" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-sm font-semibold text-slate-800">ไม่พบรายชื่อผู้รับผิดชอบที่ตรงกับเงื่อนไข</h3>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">ลองเปลี่ยนคำค้นหา หรือสลับไปมุมมอง "แผนที่ &amp; อำเภอ" เพื่อเพิ่มผู้รับผิดชอบในอำเภอที่ต้องการ</p>
+        <button type="button" id="btnResetFilters" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800 transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>ล้างตัวกรองทั้งหมด</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-auto border-t border-slate-200 bg-white py-3.5 px-4 text-center text-xs text-slate-500">
+    ทำเนียบผู้ประสานงาน สำนักงานปศุสัตว์อำเภอ จังหวัดเชียงใหม่ (ครบ 25 อำเภอ) • รองรับการซิงค์ Google Sheets และติดตั้งเป็นแอปบน Android / iPhone / คอมพิวเตอร์
+  </footer>
+
+  <!-- Office Address & GPS Edit Modal -->
+  <div id="officeModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="officeModalTitle">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 bg-emerald-800 text-white flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <p id="officeModalSubtitle" class="text-[11px] text-emerald-100">TH5001 • ปณ. 50000</p>
+          <h2 id="officeModalTitle" class="text-base sm:text-lg font-bold truncate">ที่อยู่และพิกัด GPS สำนักงาน</h2>
+        </div>
+        <button type="button" id="btnCloseOfficeModal" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer" aria-label="ปิดหน้าต่าง">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+        <div class="space-y-1.5">
+          <label for="officeAddressInput" class="block text-xs font-semibold text-slate-700">ที่อยู่สำนักงานปศุสัตว์อำเภอ</label>
+          <textarea id="officeAddressInput" rows="3" placeholder="เช่น เลขที่... หมู่ที่... ตำบล... อำเภอ... จังหวัดเชียงใหม่" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="officePhoneInput" class="block text-xs font-semibold text-slate-700">เบอร์โทรศัพท์สำนักงานกลาง</label>
+          <input type="tel" id="officePhoneInput" placeholder="เช่น 053-XXX-XXX" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="navigation" class="w-4 h-4 text-emerald-700"></i>
+              <span>พิกัด GPS สำนักงาน</span>
+            </h3>
+            <button type="button" id="btnUseCurrentGps" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-medium transition cursor-pointer">
+              <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+              <span>ใช้พิกัดปัจจุบัน</span>
+            </button>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="gpsQuickPaste" class="block text-[11px] text-slate-600">วางพิกัดหรือลิงก์ Google Maps เพื่อแยกค่าอัตโนมัติ</label>
+            <div class="flex gap-2">
+              <input type="text" id="gpsQuickPaste" placeholder="วางเช่น 18.7883, 98.9853 หรือลิงก์ Google Maps" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="button" id="btnParseGps" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium transition shrink-0 cursor-pointer">
+                แยกพิกัด
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="officeLatInput" class="block text-xs font-medium text-slate-700">ละติจูด (Latitude)</label>
+              <input type="text" id="officeLatInput" placeholder="เช่น 18.7883" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="space-y-1">
+              <label for="officeLngInput" class="block text-xs font-medium text-slate-700">ลองจิจูด (Longitude)</label>
+              <input type="text" id="officeLngInput" placeholder="เช่น 98.9853" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label for="officeMapUrlInput" class="block text-xs font-medium text-slate-700">ลิงก์ Google Maps (ถ้ามี)</label>
+            <input type="url" id="officeMapUrlInput" placeholder="https://maps.google.com/..." class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div id="gpsPreviewRow" class="hidden pt-1 flex flex-wrap items-center gap-2">
+            <a id="gpsPreviewLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <span>เปิดดูใน Google Maps</span>
+            </a>
+            <button type="button" id="btnClearGps" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs transition cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>ล้างพิกัด</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btnCancelOfficeModal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+            ยกเลิก
+          </button>
+          <button type="button" id="btnSaveOfficeInfo" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>บันทึกที่อยู่และพิกัด GPS</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Contact Modal -->
+  <div id="contactFormModal" class="hidden fixed inset-0 z-[60] modal-backdrop flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="contactFormTitle">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <p id="contactFormSubtitle" class="text-[11px] text-emerald-300 font-medium">อำเภอเมืองเชียงใหม่ • งานเคลื่อนย้ายสัตว์/ซากสัตว์</p>
+          <h3 id="contactFormTitle" class="text-base font-bold">เพิ่มผู้รับผิดชอบ</h3>
+        </div>
+        <button type="button" id="btnCloseContactForm" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer" aria-label="ปิดฟอร์ม">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="contactForm" class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+        <div class="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div id="contactPhotoPreviewWrap" class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 border-2 border-white shadow flex items-center justify-center overflow-hidden shrink-0">
+            <i data-lucide="user" class="w-7 h-7"></i>
+          </div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <p class="text-xs font-semibold text-slate-800">รูปภาพบุคคลอ้างอิง</p>
+            <p class="text-[11px] text-slate-500">รองรับไฟล์ภาพ JPG, PNG ระบบย่อขนาดอัตโนมัติ</p>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <label for="contactPhotoInput" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer transition">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <span>เลือกรูปภาพ</span>
+              </label>
+              <input type="file" id="contactPhotoInput" accept="image/*" class="hidden" />
+              <button type="button" id="btnRemoveContactPhoto" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>ลบรูป</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="contactCategorySelect" class="block text-xs font-semibold text-slate-700">ด้านงานที่รับผิดชอบ</label>
+          <select id="contactCategorySelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="movement">เคลื่อนย้ายสัตว์/ซากสัตว์</option>
+            <option value="cooperation">ขอความร่วมมือ</option>
+            <option value="other">อื่นๆ</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="contactNameInput" class="block text-xs font-semibold text-slate-700">ชื่อ-สกุล / ชื่อเล่น</label>
+            <input type="text" id="contactNameInput" placeholder="เช่น นายสมชาย ใจดี" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="contactRoleInput" class="block text-xs font-semibold text-slate-700">ตำแหน่ง</label>
+            <input type="text" id="contactRoleInput" placeholder="เช่น สัตวแพทย์ชำนาญงาน" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="contactPhoneInput" class="block text-xs font-semibold text-slate-700">เบอร์โทรศัพท์</label>
+            <input type="tel" id="contactPhoneInput" placeholder="เช่น 081-234-5678" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="contactLineInput" class="block text-xs font-semibold text-slate-700">LINE ID</label>
+            <input type="text" id="contactLineInput" placeholder="เช่น vet_chiangmai" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="contactNoteInput" class="block text-xs font-semibold text-slate-700">หมายเหตุ / เวลาติดต่อ</label>
+          <input type="text" id="contactNoteInput" placeholder="เช่น ประสานงานใบอนุญาต ร.3/ร.4 หรือติดต่อนอกเวลาราชการได้" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div id="contactFormError" class="hidden rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btnCancelContactForm" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+            ยกเลิก
+          </button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>บันทึกผู้รับผิดชอบ</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Sheets / Apps Script Sync Modal -->
+  <div id="sheetSyncModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="sheetSyncTitle">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 id="sheetSyncTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-emerald-700"></i>
+          <span>เชื่อมต่อฐานข้อมูล Google Sheets (Apps Script)</span>
+        </h3>
+        <button type="button" id="btnCloseSheetSyncModal" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="ปิด">
+          <i data-lucide="x" class="w-4 h-4 text-slate-500"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        นำลิงก์ <strong>Web App URL</strong> ที่ได้จากการ Deploy Google Apps Script (<code>https://script.google.com/macros/s/.../exec</code>) มาวางด้านล่าง เพื่อให้เจ้าหน้าที่ทั้ง 25 อำเภออ่านและบันทึกข้อมูลลง Google Sheet เดียวกันแบบเรียลไทม์
+      </p>
+
+      <div class="space-y-1.5">
+        <label for="gasUrlInput" class="block text-xs font-semibold text-slate-700">Google Apps Script Web App URL</label>
+        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <div class="rounded-xl bg-emerald-50/60 border border-emerald-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-950 cursor-pointer">
+          <input type="checkbox" id="autoSyncToggle" checked class="rounded border-emerald-400 text-emerald-700 focus:ring-emerald-500" />
+          <span>ซิงค์ข้อมูลอัตโนมัติ (กึ่งเรียลไทม์)</span>
+        </label>
+        <select id="autoSyncIntervalSelect" aria-label="ความถี่ในการซิงค์อัตโนมัติ" class="text-xs rounded-lg border border-emerald-300 bg-white px-2 py-1 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="15">ทุก 15 วินาที</option>
+          <option value="20" selected>ทุก 20 วินาที</option>
+          <option value="30">ทุก 30 วินาที</option>
+          <option value="60">ทุก 60 วินาที</option>
+        </select>
+      </div>
+
+      <div id="sheetSyncStatusBox" class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
+        สถานะ: ยังไม่ได้เชื่อมต่อ (กำลังบันทึกข้อมูลในเครื่องของคุณ)
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button type="button" id="btnDisconnectGas" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">
+          ยกเลิกการเชื่อมต่อ
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnPullFromGas" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>ดึงข้อมูลล่าสุด</span>
+          </button>
+          <button type="button" id="btnSaveGasUrl" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span>บันทึกและเชื่อมต่อ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 id="exportModalTitle" class="text-base font-bold text-slate-900">ส่งออกและสำรองข้อมูล</h3>
+        <button type="button" id="btnCloseExportModal" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="ปิด">
+          <i data-lucide="x" class="w-4 h-4 text-slate-500"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600">เลือกไฟล์ที่ต้องการส่งออกเพื่อแชร์กับเจ้าหน้าที่อำเภออื่นหรือสำรองข้อมูลไว้ใช้งาน</p>
+      <div class="space-y-2.5">
+        <button type="button" id="btnDownloadJson" class="w-full p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-left flex items-center gap-3 transition cursor-pointer">
+          <div class="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <i data-lucide="file-json" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-900">ส่งออกไฟล์ JSON (แนะนำสำหรับสำรอง)</p>
+            <p class="text-xs text-slate-500">เก็บครบทั้งรายชื่อ รูปภาพบุคคลอ้างอิง ที่อยู่ และพิกัด GPS</p>
+          </div>
+        </button>
+
+        <button type="button" id="btnDownloadCsv" class="w-full p-3.5 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/50 text-left flex items-center gap-3 transition cursor-pointer">
+          <div class="w-10 h-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-900">ส่งออกไฟล์ CSV (เปิดใน Excel / Sheets)</p>
+            <p class="text-xs text-slate-500">ตารางรายชื่อผู้ประสานงาน เบอร์โทร LINE ID และพิกัดทั้ง 25 อำเภอ</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[70] modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4 animate-fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">ยืนยันการดำเนินการ</h3>
+          <p id="confirmModalMessage" class="text-xs text-slate-600">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btnConfirmCancel" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+          ยกเลิก
+        </button>
+        <button type="button" id="btnConfirmOk" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition cursor-pointer">
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-[80] bg-slate-950/85 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="ดูรูปภาพบุคคลอ้างอิง">
+    <div class="relative max-w-md w-full bg-white rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
+      <button type="button" id="btnCloseLightbox" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center cursor-pointer" aria-label="ปิดรูปภาพ">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <img id="lightboxImg" src="" alt="รูปบุคคลอ้างอิง" class="w-full max-h-[65vh] object-contain bg-slate-100" />
+      <div class="p-3.5 text-center">
+        <p id="lightboxCaption" class="text-sm font-semibold text-slate-900"></p>
+        <p id="lightboxSubcaption" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'chiangmai_livestock_directory_v2';
+      const GAS_URL_KEY = 'chiangmai_livestock_gas_url';
+      const AUTO_SYNC_KEY = 'chiangmai_livestock_auto_sync';
+
+      // Verified list and geographic coordinates of all 25 districts of Chiang Mai (TH5001 - TH5025)
+      const CHIANG_MAI_DISTRICTS = [
+        { id: 'TH5001', name: 'เมืองเชียงใหม่', en: 'Mueang Chiang Mai', postal: '50000', lat: 18.7904, lng: 98.9847 },
+        { id: 'TH5002', name: 'จอมทอง', en: 'Chom Thong', postal: '50160', lat: 18.4172, lng: 98.6758 },
+        { id: 'TH5003', name: 'แม่แจ่ม', en: 'Mae Chaem', postal: '50270', lat: 18.4989, lng: 98.3619 },
+        { id: 'TH5004', name: 'เชียงดาว', en: 'Chiang Dao', postal: '50170', lat: 19.3661, lng: 98.9642 },
+        { id: 'TH5005', name: 'ดอยสะเก็ด', en: 'Doi Saket', postal: '50220', lat: 18.8703, lng: 99.1367 },
+        { id: 'TH5006', name: 'แม่แตง', en: 'Mae Taeng', postal: '50150', lat: 19.1219, lng: 98.9436 },
+        { id: 'TH5007', name: 'แม่ริม', en: 'Mae Rim', postal: '50180', lat: 18.9139, lng: 98.9450 },
+        { id: 'TH5008', name: 'สะเมิง', en: 'Samoeng', postal: '50250', lat: 18.9018, lng: 98.6132 },
+        { id: 'TH5009', name: 'ฝาง', en: 'Fang', postal: '50110', lat: 19.9189, lng: 99.2136 },
+        { id: 'TH5010', name: 'แม่อาย', en: 'Mae Ai', postal: '50280', lat: 19.9624, lng: 99.3495 },
+        { id: 'TH5011', name: 'พร้าว', en: 'Phrao', postal: '50190', lat: 19.3658, lng: 99.2022 },
+        { id: 'TH5012', name: 'สันป่าตอง', en: 'San Pa Tong', postal: '50120', lat: 18.6286, lng: 98.8956 },
+        { id: 'TH5013', name: 'สันกำแพง', en: 'San Kamphaeng', postal: '50130', lat: 18.7453, lng: 99.1203 },
+        { id: 'TH5014', name: 'สันทราย', en: 'San Sai', postal: '50210', lat: 18.9434, lng: 99.0429 },
+        { id: 'TH5015', name: 'หางดง', en: 'Hang Dong', postal: '50230', lat: 18.7221, lng: 98.8885 },
+        { id: 'TH5016', name: 'ฮอด', en: 'Hot', postal: '50240', lat: 18.1928, lng: 98.6111 },
+        { id: 'TH5017', name: 'ดอยเต่า', en: 'Doi Tao', postal: '50260', lat: 17.9536, lng: 98.6850 },
+        { id: 'TH5018', name: 'อมก๋อย', en: 'Omkoi', postal: '50310', lat: 17.6415, lng: 98.2951 },
+        { id: 'TH5019', name: 'สารภี', en: 'Saraphi', postal: '50140', lat: 18.7133, lng: 99.0364 },
+        { id: 'TH5020', name: 'เวียงแหง', en: 'Wiang Haeng', postal: '50350', lat: 19.5594, lng: 98.6356 },
+        { id: 'TH5021', name: 'ไชยปราการ', en: 'Chai Prakan', postal: '50320', lat: 19.7322, lng: 99.1403 },
+        { id: 'TH5022', name: 'แม่วาง', en: 'Mae Wang', postal: '50360', lat: 18.6740, lng: 98.6703 },
+        { id: 'TH5023', name: 'แม่ออน', en: 'Mae On', postal: '50130', lat: 18.7764, lng: 99.2481 },
+        { id: 'TH5024', name: 'ดอยหล่อ', en: 'Doi Lo', postal: '50160', lat: 18.4744, lng: 98.7836 },
+        { id: 'TH5025', name: 'กัลยาณิวัฒนา', en: 'Galyani Vadhana', postal: '58130', lat: 19.0669, lng: 98.2944 }
+      ];
+
+      const CATEGORIES = [
+        {
+          key: 'movement',
+          label: 'เคลื่อนย้ายสัตว์/ซากสัตว์',
+          shortLabel: 'เคลื่อนย้ายฯ',
+          badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          iconBg: 'bg-emerald-50 text-emerald-700',
+          icon: 'truck'
+        },
+        {
+          key: 'cooperation',
+          label: 'ขอความร่วมมือ',
+          shortLabel: 'ขอความร่วมมือ',
+          badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+          iconBg: 'bg-sky-50 text-sky-700',
+          icon: 'handshake'
+        },
+        {
+          key: 'other',
+          label: 'อื่นๆ',
+          shortLabel: 'อื่นๆ',
+          badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+          iconBg: 'bg-amber-50 text-amber-700',
+          icon: 'folder-open'
+        }
+      ];
+
+      const CATEGORY_MAP = {};
+      CATEGORIES.forEach(function (c) { CATEGORY_MAP[c.key] = c; });
+
+      let state = {
+        districts: {},
+        selectedDistrictId: 'TH5001',
+        isDemo: false,
+        searchQuery: '',
+        categoryFilter: 'all',
+        statusFilter: 'all',
+        viewMode: 'map', // 'map' | 'contacts'
+        editingContactId: null,
+        pendingPhotoDataUrl: '',
+        gasUrl: 'https://script.google.com/macros/s/AKfycbyLeXe83NaHsjDSS0Mf1T6cGj0VP1Ic2BQdjoV9Drd-gs4gnobfNqK0JXs2oWRna4Ciyg/exec',
+        autoSyncEnabled: true,
+        autoSyncSeconds: 20,
+        lastSyncTime: '',
+        isSyncing: false,
+        choroplethMetric: 'contacts' // 'contacts' | 'completeness'
+      };
+
+      let confirmCallback = null;
+      let leafletMap = null;
+      let autoSyncTimer = null;
+      let mapMarkers = {};
+      let choroplethLayer = null;
+      let choroplethLabelsLayer = null;
+      let chiangMaiGeoJson = null;
+
+      function createEmptyDistrictRecord() {
+        return {
+          address: '',
+          officePhone: '',
+          lat: '',
+          lng: '',
+          mapUrl: '',
+          contacts: []
+        };
+      }
+
+      function initEmptyDistricts() {
+        const map = {};
+        CHIANG_MAI_DISTRICTS.forEach(function (d) {
+          map[d.id] = createEmptyDistrictRecord();
+        });
+        return map;
+      }
+
+      function loadState() {
+        state.districts = initEmptyDistricts();
+        try {
+          const savedGas = localStorage.getItem(GAS_URL_KEY);
+          if (savedGas) state.gasUrl = savedGas.trim();
+          const savedSync = localStorage.getItem(AUTO_SYNC_KEY);
+          if (savedSync) {
+            const parsedSync = JSON.parse(savedSync);
+            if (typeof parsedSync.enabled === 'boolean') state.autoSyncEnabled = parsedSync.enabled;
+            if (parsedSync.seconds && Number(parsedSync.seconds) >= 10) state.autoSyncSeconds = Number(parsedSync.seconds);
+          }
+        } catch (e) {}
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('chiangmai_livestock_directory_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.districts) {
+              CHIANG_MAI_DISTRICTS.forEach(function (d) {
+                if (parsed.districts[d.id]) {
+                  const rec = parsed.districts[d.id];
+                  state.districts[d.id] = {
+                    address: typeof rec.address === 'string' ? rec.address : '',
+                    officePhone: typeof rec.officePhone === 'string' ? rec.officePhone : '',
+                    lat: typeof rec.lat === 'string' ? rec.lat : '',
+                    lng: typeof rec.lng === 'string' ? rec.lng : '',
+                    mapUrl: typeof rec.mapUrl === 'string' ? rec.mapUrl : '',
+                    contacts: Array.isArray(rec.contacts) ? rec.contacts : []
+                  };
+                }
+              });
+              state.isDemo = Boolean(parsed.isDemo);
+            }
+          }
+        } catch (err) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            districts: state.districts,
+            isDemo: state.isDemo,
+            updatedAt: new Date().toISOString()
+          }));
+        } catch (err) {
+          showToast('ไม่สามารถบันทึกลงเบราว์เซอร์ได้ แนะนำให้เชื่อมต่อ Google Sheet หรือส่งออก JSON', 'error');
+        }
+      }
+
+      // Google Apps Script Sync Helpers
+      function isInsideAppsScript() {
+        return typeof window.google !== 'undefined' && window.google.script && window.google.script.run;
+      }
+
+      function saveAutoSyncPrefs() {
+        try {
+          localStorage.setItem(AUTO_SYNC_KEY, JSON.stringify({
+            enabled: state.autoSyncEnabled,
+            seconds: state.autoSyncSeconds
+          }));
+        } catch (e) {}
+      }
+
+      function isAnyEditModalOpen() {
+        const contactOpen = !document.getElementById('contactFormModal').classList.contains('hidden');
+        const officeOpen = !document.getElementById('officeModal').classList.contains('hidden');
+        return contactOpen || officeOpen;
+      }
+
+      function restartAutoSyncTimer() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+        const canSync = isInsideAppsScript() || Boolean(state.gasUrl);
+        if (!canSync || !state.autoSyncEnabled) return;
+
+        autoSyncTimer = setInterval(function () {
+          if (document.hidden || state.isSyncing || isAnyEditModalOpen()) return;
+          pullFromGoogleSheet(true);
+        }, state.autoSyncSeconds * 1000);
+      }
+
+      function setSyncSpinning(spinning) {
+        state.isSyncing = spinning;
+        const icon = document.getElementById('quickSyncIcon');
+        if (icon) {
+          icon.classList.toggle('sync-spinning', spinning);
+        }
+      }
+
+      function formatTimeNow() {
+        const d = new Date();
+        return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function updateSheetStatusUi() {
+        const dot = document.getElementById('sheetStatusDot');
+        const label = document.getElementById('sheetStatusLabel');
+        const box = document.getElementById('sheetSyncStatusBox');
+        const syncSuffix = state.lastSyncTime ? (' • อัปเดต ' + state.lastSyncTime) : '';
+        const autoSuffix = state.autoSyncEnabled ? (' (ซิงค์อัตโนมัติทุก ' + state.autoSyncSeconds + ' วิ)') : ' (ปิดซิงค์อัตโนมัติ)';
+
+        if (isInsideAppsScript()) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-300';
+          label.textContent = 'Google Sheet' + (state.lastSyncTime ? ' (' + state.lastSyncTime + ')' : '');
+          if (box) box.textContent = 'สถานะ: เชื่อมต่อ Google Apps Script โดยตรง' + autoSuffix + syncSuffix;
+        } else if (state.gasUrl) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-300';
+          label.textContent = state.lastSyncTime ? ('ซิงค์แล้ว ' + state.lastSyncTime) : 'ซิงค์ Google Sheet แล้ว';
+          if (box) box.textContent = 'สถานะ: เชื่อมต่อ Web App URL แล้ว' + autoSuffix + syncSuffix;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          label.textContent = 'เชื่อมต่อ Google Sheet';
+          if (box) box.textContent = 'สถานะ: ยังไม่ได้เชื่อมต่อ (กำลังบันทึกข้อมูลในเครื่องของคุณ)';
+        }
+      }
+
+      function applyRemotePayload(data) {
+        if (!data || !data.districts) return false;
+        const next = initEmptyDistricts();
+        CHIANG_MAI_DISTRICTS.forEach(function (d) {
+          if (data.districts[d.id]) {
+            const rec = data.districts[d.id];
+            next[d.id] = {
+              address: typeof rec.address === 'string' ? rec.address : '',
+              officePhone: typeof rec.officePhone === 'string' ? rec.officePhone : '',
+              lat: typeof rec.lat === 'string' ? rec.lat : '',
+              lng: typeof rec.lng === 'string' ? rec.lng : '',
+              mapUrl: typeof rec.mapUrl === 'string' ? rec.mapUrl : '',
+              contacts: Array.isArray(rec.contacts) ? rec.contacts : []
+            };
+          }
+        });
+        const prevSerialized = JSON.stringify(state.districts);
+        const nextSerialized = JSON.stringify(next);
+        state.lastSyncTime = formatTimeNow();
+
+        if (prevSerialized !== nextSerialized || state.isDemo) {
+          state.districts = next;
+          state.isDemo = false;
+          saveState();
+          renderAll();
+        } else {
+          updateSheetStatusUi();
+        }
+        return true;
+      }
+
+      function pullFromGoogleSheet(silent) {
+        if (state.isSyncing) return;
+        if (isInsideAppsScript()) {
+          setSyncSpinning(true);
+          window.google.script.run
+            .withSuccessHandler(function (res) {
+              setSyncSpinning(false);
+              if (applyRemotePayload(res) && !silent) {
+                showToast('ดึงข้อมูลล่าสุดจาก Google Sheet แล้ว', 'success');
+              }
+            })
+            .withFailureHandler(function () {
+              setSyncSpinning(false);
+              if (!silent) showToast('ไม่สามารถดึงข้อมูลจาก Google Sheet ได้', 'error');
+            })
+            .apiGetAllData();
+          return;
+        }
+        if (!state.gasUrl) {
+          if (!silent) showToast('กรุณากรอก Google Apps Script Web App URL ก่อน', 'error');
+          return;
+        }
+        setSyncSpinning(true);
+        const sep = state.gasUrl.indexOf('?') === -1 ? '?' : '&';
+        fetch(state.gasUrl + sep + 'action=getAll&_ts=' + Date.now())
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            setSyncSpinning(false);
+            if (res && res.ok && applyRemotePayload(res)) {
+              if (!silent) showToast('ซิงค์ข้อมูลจาก Google Sheet เรียบร้อยแล้ว', 'success');
+            } else if (!silent) {
+              showToast('ไม่สามารถอ่านข้อมูลจาก Web App URL นี้ได้', 'error');
+            }
+          })
+          .catch(function () {
+            setSyncSpinning(false);
+            if (!silent) showToast('เชื่อมต่อ Google Sheet ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Web App (Anyone)', 'error');
+          });
+      }
+
+      function pushToGoogleSheet(action, payload) {
+        if (isInsideAppsScript()) {
+          try {
+            window.google.script.run
+              .withFailureHandler(function () {
+                showToast('บันทึกในเครื่องแล้ว แต่ซิงค์ Google Sheet ไม่สำเร็จ', 'error');
+              })
+              .apiHandleMutation({ action: action, payload: payload });
+          } catch (e) {}
+          return;
+        }
+        if (!state.gasUrl) return;
+        fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, payload: payload })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && res.ok) {
+              showToast('ซิงค์ข้อมูลขึ้น Google Sheet แล้ว', 'success');
+            }
+          })
+          .catch(function () {
+            showToast('บันทึกในเครื่องแล้ว (ไม่สามารถซิงค์ขึ้น Google Sheet ขณะนี้)', 'info');
+          });
+      }
+
+      // Utilities
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function generateId() {
+        return 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function getInitials(name) {
+        if (!name || !name.trim()) return 'จนท.';
+        const cleaned = name.trim().replace(/^(นาย|นางสาว|นาง|น\.ส\.|สพ\.ญ\.|น\.สพ\.)\s*/u, '');
+        return cleaned.slice(0, 2).toUpperCase();
+      }
+
+      function buildGoogleMapsUrl(rec) {
+        if (rec.lat && rec.lng) {
+          return 'https://www.google.com/maps?q=' + encodeURIComponent(rec.lat.trim() + ',' + rec.lng.trim());
+        }
+        if (rec.mapUrl && /^https?:\/\//i.test(rec.mapUrl.trim())) {
+          return rec.mapUrl.trim();
+        }
+        return '';
+      }
+
+      function districtHasAnyData(rec) {
+        return (
+          rec.contacts.length > 0 ||
+          rec.address.trim() !== '' ||
+          rec.officePhone.trim() !== '' ||
+          (rec.lat.trim() !== '' && rec.lng.trim() !== '') ||
+          rec.mapUrl.trim() !== ''
+        );
+      }
+
+      function districtHasGps(rec) {
+        return (rec.lat.trim() !== '' && rec.lng.trim() !== '') || rec.mapUrl.trim() !== '';
+      }
+
+      function copyText(text, label) {
+        if (!text) return;
+        const done = function () {
+          showToast('คัดลอก ' + label + ' แล้ว: ' + text, 'success');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () {
+            fallbackCopy(text, done);
+          });
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, onSuccess) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          onSuccess();
+        } catch (err) {
+          showToast('ไม่สามารถคัดลอกข้อความได้', 'error');
+        }
+      }
+
+      function showToast(message, type) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-700 text-white'
+          : type === 'info'
+            ? 'bg-slate-800 text-white'
+            : 'bg-emerald-800 text-white';
+        el.className = 'pointer-events-auto rounded-xl px-4 py-2.5 text-xs font-medium shadow-lg flex items-center gap-2 animate-fade-in ' + colors;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 260);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMessage').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      // Demo Data
+      function createDemoAvatarSvg(initials, bgHex) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'
+          + '<rect width="120" height="120" rx="60" fill="' + bgHex + '"/>'
+          + '<text x="60" y="68" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#ffffff">'
+          + initials + '</text></svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      function loadDemoData() {
+        const fresh = initEmptyDistricts();
+
+        fresh['TH5001'] = {
+          address: 'ตัวอย่างที่อยู่: ศูนย์ราชการ ต.ช้างเผือก อ.เมืองเชียงใหม่ จ.เชียงใหม่ 50000 (ข้อมูลสมมติ)',
+          officePhone: '053-000-001',
+          lat: '18.7904',
+          lng: '98.9847',
+          mapUrl: '',
+          contacts: [
+            {
+              id: generateId(),
+              category: 'movement',
+              name: 'ตัวอย่าง: สพ.ญ. กนกวรรณ (สมมติ)',
+              role: 'นายสัตวแพทย์ปฏิบัติการ',
+              phone: '081-000-0101',
+              lineId: 'sample_cm_move',
+              note: 'ประสานงานเคลื่อนย้ายสัตว์/ซากสัตว์ (ตัวอย่าง)',
+              photo: createDemoAvatarSvg('กน', '#047857')
+            },
+            {
+              id: generateId(),
+              category: 'cooperation',
+              name: 'ตัวอย่าง: นายธนพล (สมมติ)',
+              role: 'เจ้าพนักงานสัตวบาล',
+              phone: '081-000-0102',
+              lineId: 'sample_cm_coop',
+              note: 'ประสานงานขอความร่วมมือและโครงการ',
+              photo: createDemoAvatarSvg('ธพ', '#0369a1')
+            }
+          ]
+        };
+
+        fresh['TH5007'] = {
+          address: 'ตัวอย่างที่อยู่: ที่ว่าการอำเภอแม่ริม ต.ริมใต้ อ.แม่ริม จ.เชียงใหม่ 50180 (ข้อมูลสมมติ)',
+          officePhone: '053-000-007',
+          lat: '18.9139',
+          lng: '98.9450',
+          mapUrl: '',
+          contacts: [
+            {
+              id: generateId(),
+              category: 'movement',
+              name: 'ตัวอย่าง: นายสุชาติ (สมมติ)',
+              role: 'สัตวแพทย์ชำนาญงาน',
+              phone: '089-000-0701',
+              lineId: 'sample_maerim_01',
+              note: 'ออกใบอนุญาตเคลื่อนย้ายสัตว์',
+              photo: createDemoAvatarSvg('สช', '#0f766e')
+            },
+            {
+              id: generateId(),
+              category: 'other',
+              name: 'ตัวอย่าง: นางสาวพิมพา (สมมติ)',
+              role: 'เจ้าหน้าที่ธุรการ',
+              phone: '089-000-0702',
+              lineId: 'sample_maerim_admin',
+              note: 'งานสารบรรณและประสานงานทั่วไป',
+              photo: createDemoAvatarSvg('พพ', '#b45309')
+            }
+          ]
+        };
+
+        fresh['TH5009'] = {
+          address: 'ตัวอย่างที่อยู่: ต.เวียง อ.ฝาง จ.เชียงใหม่ 50110 (ข้อมูลสมมติ)',
+          officePhone: '',
+          lat: '19.9189',
+          lng: '99.2136',
+          mapUrl: '',
+          contacts: [
+            {
+              id: generateId(),
+              category: 'movement',
+              name: 'ตัวอย่าง: นายกิตติ (สมมติ)',
+              role: 'ปศุสัตว์อำเภอ',
+              phone: '082-000-0901',
+              lineId: 'sample_fang_vet',
+              note: 'ติดต่อได้ทั้งเบอร์โทรและ LINE',
+              photo: createDemoAvatarSvg('กต', '#065f46')
+            }
+          ]
+        };
+
+        fresh['TH5013'] = {
+          address: 'ตัวอย่างที่อยู่: ต.สันกำแพง อ.สันกำแพง จ.เชียงใหม่ 50130 (ข้อมูลสมมติ)',
+          officePhone: '053-000-013',
+          lat: '',
+          lng: '',
+          mapUrl: '',
+          contacts: [
+            {
+              id: generateId(),
+              category: 'cooperation',
+              name: 'ตัวอย่าง: นางสาวอารยา (สมมติ)',
+              role: 'นักวิชาการสัตวบาล',
+              phone: '086-000-1301',
+              lineId: 'sample_skp_coop',
+              note: 'ตัวอย่างกรอกเฉพาะบางด้าน ไม่ต้องกรอกครบ',
+              photo: ''
+            }
+          ]
+        };
+
+        state.districts = fresh;
+        state.isDemo = true;
+        saveState();
+        renderAll();
+        showToast('โหลดข้อมูลตัวอย่างสมมติ 4 อำเภอแล้ว', 'info');
+      }
+
+      function clearAllDataToEmpty() {
+        state.districts = initEmptyDistricts();
+        state.isDemo = false;
+        saveState();
+        renderAll();
+        showToast('ล้างข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นแล้ว', 'info');
+      }
+
+      // Filtering
+      function matchesSearch(districtMeta, rec, query) {
+        if (!query) return true;
+        const q = query.toLowerCase();
+        if (
+          districtMeta.name.toLowerCase().includes(q) ||
+          districtMeta.en.toLowerCase().includes(q) ||
+          districtMeta.postal.includes(q) ||
+          rec.address.toLowerCase().includes(q) ||
+          rec.officePhone.toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return rec.contacts.some(function (c) {
+          return (
+            (c.name && c.name.toLowerCase().includes(q)) ||
+            (c.role && c.role.toLowerCase().includes(q)) ||
+            (c.phone && c.phone.toLowerCase().includes(q)) ||
+            (c.lineId && c.lineId.toLowerCase().includes(q)) ||
+            (c.note && c.note.toLowerCase().includes(q))
+          );
+        });
+      }
+
+      function getFilteredDistricts() {
+        const q = state.searchQuery.trim();
+        return CHIANG_MAI_DISTRICTS.filter(function (meta) {
+          const rec = state.districts[meta.id];
+          if (!matchesSearch(meta, rec, q)) return false;
+          if (state.statusFilter === 'filled' && !districtHasAnyData(rec)) return false;
+          if (state.statusFilter === 'empty' && districtHasAnyData(rec)) return false;
+          if (state.statusFilter === 'has_gps' && !districtHasGps(rec)) return false;
+          if (state.categoryFilter !== 'all') {
+            const hasCat = rec.contacts.some(function (c) { return c.category === state.categoryFilter; });
+            if (!hasCat) return false;
+          }
+          return true;
+        });
+      }
+
+      function getFilteredContactsFlat() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const rows = [];
+        CHIANG_MAI_DISTRICTS.forEach(function (meta) {
+          const rec = state.districts[meta.id];
+          rec.contacts.forEach(function (c) {
+            if (state.categoryFilter !== 'all' && c.category !== state.categoryFilter) return;
+            if (q) {
+              const hay = [
+                meta.name, meta.en, meta.postal,
+                c.name, c.role, c.phone, c.lineId, c.note,
+                CATEGORY_MAP[c.category] ? CATEGORY_MAP[c.category].label : ''
+              ].join(' ').toLowerCase();
+              if (!hay.includes(q)) return;
+            }
+            rows.push({ district: meta, office: rec, contact: c });
+          });
+        });
+        return rows;
+      }
+
+      // Choropleth Color Scale & Legend
+      function getDistrictCompletenessScore(rec) {
+        // 0 = empty, 1 = partial (some contact or address), 2 = has contacts + gps, 3 = all 3 categories + gps
+        if (!districtHasAnyData(rec)) return 0;
+        const hasMove = rec.contacts.some(function (c) { return c.category === 'movement'; });
+        const hasCoop = rec.contacts.some(function (c) { return c.category === 'cooperation'; });
+        const hasOther = rec.contacts.some(function (c) { return c.category === 'other'; });
+        const hasGps = districtHasGps(rec);
+        if (hasMove && hasCoop && hasOther && hasGps) return 3;
+        if (rec.contacts.length > 0 && hasGps) return 2;
+        return 1;
+      }
+
+      function getChoroplethColor(districtId) {
+        const rec = state.districts[districtId];
+        if (!rec) return '#e2e8f0';
+        if (state.choroplethMetric === 'completeness') {
+          const score = getDistrictCompletenessScore(rec);
+          if (score >= 3) return '#065f46';
+          if (score === 2) return '#10b981';
+          if (score === 1) return '#a7f3d0';
+          return '#e2e8f0';
+        }
+        const count = state.categoryFilter === 'all'
+          ? rec.contacts.length
+          : rec.contacts.filter(function (c) { return c.category === state.categoryFilter; }).length;
+        if (count >= 5) return '#064e3b';
+        if (count >= 3) return '#059669';
+        if (count === 2) return '#34d399';
+        if (count === 1) return '#a7f3d0';
+        return '#e2e8f0';
+      }
+
+      function renderChoroplethLegend() {
+        const el = document.getElementById('choroplethLegend');
+        if (!el) return;
+        const items = state.choroplethMetric === 'completeness'
+          ? [
+              { color: '#e2e8f0', label: 'ยังไม่กรอก' },
+              { color: '#a7f3d0', label: 'กรอกบางส่วน' },
+              { color: '#10b981', label: 'มีรายชื่อ + GPS' },
+              { color: '#065f46', label: 'ครบ 3 ด้าน + GPS' }
+            ]
+          : [
+              { color: '#e2e8f0', label: '0 คน' },
+              { color: '#a7f3d0', label: '1 คน' },
+              { color: '#34d399', label: '2 คน' },
+              { color: '#059669', label: '3–4 คน' },
+              { color: '#064e3b', label: '5+ คน' }
+            ];
+        el.innerHTML = items.map(function (it) {
+          return '<span class="inline-flex items-center gap-1">'
+            + '<span class="w-3 h-3 rounded-sm border border-slate-400/60" style="background:' + it.color + ';"></span>'
+            + '<span>' + it.label + '</span>'
+            + '</span>';
+        }).join('')
+        + '<span class="inline-flex items-center gap-1 ml-1">'
+          + '<span class="w-3 h-3 rounded-sm border-2 border-amber-500 bg-emerald-900"></span>'
+          + '<span>กำลังเลือก</span>'
+        + '</span>';
+      }
+
+      // Verified Chiang Mai province bounding box (West 98.0087, South 17.2445, East 99.5729, North 20.1474)
+      const CHIANG_MAI_BOUNDS = [[17.15, 97.90], [20.25, 99.70]];
+
+      // Leaflet Choropleth Map Initialization (Locked strictly to Chiang Mai province only)
+      function initMap() {
+        if (leafletMap || typeof window.L === 'undefined') return;
+        const mapEl = document.getElementById('chiangmaiMap');
+        if (!mapEl) return;
+
+        leafletMap = window.L.map('chiangmaiMap', {
+          center: [18.80, 98.85],
+          zoom: 8,
+          minZoom: 8,
+          maxZoom: 13,
+          maxBounds: CHIANG_MAI_BOUNDS,
+          maxBoundsViscosity: 1.0,
+          zoomControl: true,
+          attributionControl: false
+        });
+
+        choroplethLabelsLayer = window.L.layerGroup().addTo(leafletMap);
+        fitProvinceBounds();
+        loadChiangMaiGeoJson();
+      }
+
+      function loadChiangMaiGeoJson() {
+        const badge = document.getElementById('mapLoadingBadge');
+        if (badge) badge.classList.remove('hidden');
+
+        const urls = [
+          'https://cdn.jsdelivr.net/gh/chingchai/OpenGISData-Thailand@master/districts.geojson',
+          'https://raw.githubusercontent.com/chingchai/OpenGISData-Thailand/master/districts.geojson'
+        ];
+
+        function tryFetch(index) {
+          if (index >= urls.length) {
+            if (badge) badge.classList.add('hidden');
+            renderMapMarkers();
+            return;
+          }
+          fetch(urls[index])
+            .then(function (res) {
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              return res.json();
+            })
+            .then(function (geo) {
+              const features = (geo && Array.isArray(geo.features))
+                ? geo.features.filter(function (ft) {
+                    const p = ft.properties || {};
+                    return String(p.pro_code || '') === '50';
+                  })
+                : [];
+              if (features.length > 0) {
+                chiangMaiGeoJson = { type: 'FeatureCollection', features: features };
+                if (badge) badge.classList.add('hidden');
+                renderChoroplethLayer();
+                if (choroplethLayer && leafletMap) {
+                  const tightBounds = choroplethLayer.getBounds().pad(0.08);
+                  leafletMap.setMaxBounds(tightBounds);
+                }
+                fitProvinceBounds();
+              } else {
+                tryFetch(index + 1);
+              }
+            })
+            .catch(function () {
+              tryFetch(index + 1);
+            });
+        }
+
+        tryFetch(0);
+      }
+
+      function fitProvinceBounds() {
+        if (!leafletMap || typeof window.L === 'undefined') return;
+        if (choroplethLayer) {
+          const b = choroplethLayer.getBounds();
+          if (b && b.isValid()) {
+            leafletMap.fitBounds(b, { padding: [18, 18] });
+            return;
+          }
+        }
+        const latLngs = CHIANG_MAI_DISTRICTS.map(function (d) { return [d.lat, d.lng]; });
+        leafletMap.fitBounds(window.L.latLngBounds(latLngs), { padding: [24, 24] });
+      }
+
+      function getFeatureDistrictId(feature) {
+        const p = (feature && feature.properties) ? feature.properties : {};
+        const code = String(p.amp_code || '').trim();
+        if (code) return 'TH' + code;
+        const name = String(p.amp_th || '').replace(/^อำเภอ/, '').trim();
+        const found = CHIANG_MAI_DISTRICTS.find(function (d) { return d.name === name; });
+        return found ? found.id : '';
+      }
+
+      function renderChoroplethLayer() {
+        if (!leafletMap || typeof window.L === 'undefined' || !chiangMaiGeoJson) return;
+
+        // Clear fallback markers once polygons are loaded
+        Object.keys(mapMarkers).forEach(function (k) {
+          leafletMap.removeLayer(mapMarkers[k]);
+          delete mapMarkers[k];
+        });
+
+        const filteredSet = {};
+        const filteredList = getFilteredDistricts();
+        filteredList.forEach(function (d) { filteredSet[d.id] = true; });
+
+        document.getElementById('mapMatchSummary').textContent =
+          'แผนที่ Choropleth ครบทั้ง 25 อำเภอ (ตรงเงื่อนไข ' + filteredList.length + ' อำเภอ) • คลิกพื้นที่อำเภอเพื่อเลือก';
+
+        if (choroplethLayer) {
+          leafletMap.removeLayer(choroplethLayer);
+          choroplethLayer = null;
+        }
+        if (choroplethLabelsLayer) {
+          choroplethLabelsLayer.clearLayers();
+        }
+
+        choroplethLayer = window.L.geoJSON(chiangMaiGeoJson, {
+          style: function (feature) {
+            const did = getFeatureDistrictId(feature);
+            const isSelected = did === state.selectedDistrictId;
+            const isMatched = Boolean(filteredSet[did]);
+            return {
+              fillColor: getChoroplethColor(did),
+              fillOpacity: isMatched ? (isSelected ? 0.92 : 0.82) : 0.22,
+              color: isSelected ? '#f59e0b' : '#ffffff',
+              weight: isSelected ? 3.5 : 1.3,
+              opacity: 1
+            };
+          },
+          onEachFeature: function (feature, layer) {
+            const did = getFeatureDistrictId(feature);
+            const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === did; });
+            const rec = state.districts[did] || createEmptyDistrictRecord();
+            const labelName = meta ? meta.name : ((feature.properties && feature.properties.amp_th) || '');
+
+            const tooltipHtml =
+              '<div style="font-family:var(--font-sans);font-size:12px;line-height:1.4;">'
+              + '<strong>อ.' + escapeHtml(labelName) + '</strong><br/>'
+              + 'ผู้รับผิดชอบ: <strong>' + rec.contacts.length + '</strong> รายชื่อ'
+              + (districtHasGps(rec) ? ' • มีพิกัด GPS' : '')
+              + '</div>';
+            layer.bindTooltip(tooltipHtml, { sticky: true, direction: 'top' });
+
+            layer.on('mouseover', function () {
+              if (did !== state.selectedDistrictId) {
+                layer.setStyle({ weight: 2.5, color: '#0f172a', fillOpacity: 0.92 });
+              }
+              layer.bringToFront();
+            });
+            layer.on('mouseout', function () {
+              choroplethLayer.resetStyle(layer);
+            });
+            layer.on('click', function () {
+              if (did) selectDistrict(did, false);
+            });
+
+            // Permanent Thai District Label at verified polygon centroid
+            const props = feature.properties || {};
+            const cLat = typeof props.lat === 'number' ? props.lat : (meta ? meta.lat : null);
+            const cLng = typeof props.lon === 'number' ? props.lon : (meta ? meta.lng : null);
+            if (cLat !== null && cLng !== null && Boolean(filteredSet[did])) {
+              const isSelected = did === state.selectedDistrictId;
+              const lblClass = isSelected
+                ? 'choropleth-label-text choropleth-label-selected'
+                : 'choropleth-label-text';
+              const lblIcon = window.L.divIcon({
+                className: 'choropleth-label',
+                html: '<span class="' + lblClass + '">' + escapeHtml(labelName) + '</span>',
+                iconSize: [0, 0]
+              });
+              window.L.marker([cLat, cLng], {
+                icon: lblIcon,
+                interactive: false,
+                zIndexOffset: isSelected ? 1000 : 100
+              }).addTo(choroplethLabelsLayer);
+            }
+          }
+        }).addTo(leafletMap);
+      }
+
+      function renderMapMarkers() {
+        renderChoroplethLegend();
+        if (!leafletMap || typeof window.L === 'undefined') return;
+
+        if (chiangMaiGeoJson) {
+          renderChoroplethLayer();
+          return;
+        }
+
+        const filteredSet = {};
+        const filteredList = getFilteredDistricts();
+        filteredList.forEach(function (d) { filteredSet[d.id] = true; });
+
+        document.getElementById('mapMatchSummary').textContent =
+          'แสดง ' + filteredList.length + ' จาก 25 อำเภอ • คลิกชื่ออำเภอบนแผนที่เพื่อดู/แก้ไขข้อมูล';
+
+        CHIANG_MAI_DISTRICTS.forEach(function (meta) {
+          const rec = state.districts[meta.id];
+          const isVisible = Boolean(filteredSet[meta.id]);
+          const isSelected = state.selectedDistrictId === meta.id;
+          const hasData = districtHasAnyData(rec);
+
+          const pillClass = isSelected
+            ? 'district-pill district-pill-selected'
+            : hasData
+              ? 'district-pill district-pill-filled'
+              : 'district-pill district-pill-empty';
+
+          const countBadge = rec.contacts.length > 0
+            ? '<span style="background:rgba(255,255,255,0.22);padding:0 5px;border-radius:9999px;font-size:10px;">' + rec.contacts.length + '</span>'
+            : '';
+
+          const icon = window.L.divIcon({
+            className: 'district-map-label',
+            html: '<div class="' + pillClass + '"><span>' + escapeHtml(meta.name) + '</span>' + countBadge + '</div>',
+            iconSize: null,
+            iconAnchor: [38, 12]
+          });
+
+          if (mapMarkers[meta.id]) {
+            if (!isVisible) {
+              leafletMap.removeLayer(mapMarkers[meta.id]);
+              delete mapMarkers[meta.id];
+            } else {
+              mapMarkers[meta.id].setIcon(icon);
+              mapMarkers[meta.id].setZIndexOffset(isSelected ? 1000 : (hasData ? 200 : 0));
+            }
+          } else if (isVisible) {
+            const marker = window.L.marker([meta.lat, meta.lng], {
+              icon: icon,
+              zIndexOffset: isSelected ? 1000 : (hasData ? 200 : 0)
+            }).addTo(leafletMap);
+
+            marker.on('click', function () {
+              selectDistrict(meta.id, false);
+            });
+            mapMarkers[meta.id] = marker;
+          }
+        });
+      }
+
+      function selectDistrict(districtId, panMap) {
+        const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === districtId; });
+        if (!meta) return;
+        state.selectedDistrictId = districtId;
+
+        const dropdown = document.getElementById('districtDropdown');
+        if (dropdown) dropdown.value = districtId;
+
+        renderSelectedDistrictPanel();
+        renderMapMarkers();
+
+        if (panMap && leafletMap) {
+          let fitted = false;
+          if (choroplethLayer) {
+            choroplethLayer.eachLayer(function (layer) {
+              if (getFeatureDistrictId(layer.feature) === districtId) {
+                leafletMap.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 11 });
+                fitted = true;
+              }
+            });
+          }
+          if (!fitted) {
+            leafletMap.setView([meta.lat, meta.lng], Math.max(leafletMap.getZoom(), 10), { animate: true });
+          }
+        }
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // Rendering UI
+      function updateStats() {
+        let filledCount = 0;
+        let totalContacts = 0;
+        let gpsCount = 0;
+
+        CHIANG_MAI_DISTRICTS.forEach(function (d) {
+          const rec = state.districts[d.id];
+          if (districtHasAnyData(rec)) filledCount++;
+          totalContacts += rec.contacts.length;
+          if (districtHasGps(rec)) gpsCount++;
+        });
+
+        document.getElementById('statTotalDistricts').textContent = CHIANG_MAI_DISTRICTS.length;
+        document.getElementById('statFilledDistricts').textContent = filledCount;
+        document.getElementById('statTotalContacts').textContent = totalContacts;
+        document.getElementById('statTotalGps').textContent = gpsCount;
+
+        const demoBanner = document.getElementById('demoBanner');
+        const demoLabel = document.getElementById('btnToggleDemoLabel');
+        if (state.isDemo) {
+          demoBanner.classList.remove('hidden');
+          demoLabel.textContent = 'ล้างข้อมูลตัวอย่าง';
+        } else {
+          demoBanner.classList.add('hidden');
+          demoLabel.textContent = 'โหลดข้อมูลตัวอย่าง';
+        }
+        updateSheetStatusUi();
+      }
+
+      function renderDistrictDropdown() {
+        const dropdown = document.getElementById('districtDropdown');
+        if (!dropdown) return;
+        const filtered = getFilteredDistricts();
+        const optionsSource = filtered.length > 0 ? filtered : CHIANG_MAI_DISTRICTS;
+
+        // Keep selected district valid when filtering
+        if (filtered.length > 0 && !filtered.some(function (d) { return d.id === state.selectedDistrictId; })) {
+          state.selectedDistrictId = filtered[0].id;
+        }
+
+        dropdown.innerHTML = optionsSource.map(function (meta) {
+          const idx = CHIANG_MAI_DISTRICTS.indexOf(meta) + 1;
+          const rec = state.districts[meta.id];
+          const suffix = rec.contacts.length > 0
+            ? ' (มีข้อมูล ' + rec.contacts.length + ' รายชื่อ)'
+            : (districtHasAnyData(rec) ? ' (มีที่อยู่/GPS)' : ' — ยังไม่กรอก');
+          return '<option value="' + meta.id + '"' + (meta.id === state.selectedDistrictId ? ' selected' : '') + '>'
+            + idx + '. อ.' + escapeHtml(meta.name) + suffix
+            + '</option>';
+        }).join('');
+      }
+
+      function renderSelectedDistrictPanel() {
+        const panel = document.getElementById('selectedDistrictPanel');
+        if (!panel) return;
+        const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === state.selectedDistrictId; }) || CHIANG_MAI_DISTRICTS[0];
+        const rec = state.districts[meta.id];
+        const mapUrl = buildGoogleMapsUrl(rec);
+        const districtIndex = CHIANG_MAI_DISTRICTS.indexOf(meta) + 1;
+
+        const officeSectionHtml =
+          '<div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2">'
+          + '<div class="flex items-center justify-between gap-2">'
+            + '<h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">'
+              + '<i data-lucide="building-2" class="w-4 h-4 text-emerald-700"></i>'
+              + '<span>ที่อยู่และพิกัด GPS สำนักงาน</span>'
+            + '</h3>'
+            + '<button type="button" data-action="open-office-modal" data-district-id="' + meta.id + '" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-emerald-50 hover:border-emerald-300 text-emerald-800 text-xs font-semibold transition cursor-pointer">'
+              + '<i data-lucide="map-pin" class="w-3.5 h-3.5"></i>'
+              + '<span>' + (rec.address || mapUrl ? 'แก้ไขที่อยู่/GPS' : 'เพิ่มที่อยู่/GPS') + '</span>'
+            + '</button>'
+          + '</div>'
+          + (rec.address || rec.officePhone || mapUrl
+            ? '<div class="space-y-1.5 text-xs text-slate-700">'
+                + (rec.address ? '<p class="leading-relaxed">' + escapeHtml(rec.address) + '</p>' : '')
+                + (rec.officePhone
+                  ? '<div class="flex items-center gap-2">'
+                      + '<a href="tel:' + escapeHtml(rec.officePhone.replace(/[^0-9+]/g, '')) + '" class="inline-flex items-center gap-1 text-emerald-700 font-semibold font-mono hover:underline"><i data-lucide="phone" class="w-3.5 h-3.5"></i>' + escapeHtml(rec.officePhone) + '</a>'
+                      + '<span class="text-slate-400">(เบอร์สำนักงาน)</span>'
+                    + '</div>'
+                  : '')
+                + (mapUrl
+                  ? '<div class="flex flex-wrap items-center gap-2 pt-1">'
+                      + '<a href="' + escapeHtml(mapUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition">'
+                        + '<i data-lucide="navigation" class="w-3.5 h-3.5"></i><span>เปิดนำทางใน Google Maps</span>'
+                      + '</a>'
+                      + (rec.lat && rec.lng
+                        ? '<button type="button" data-action="copy" data-copy-value="' + escapeHtml(rec.lat + ', ' + rec.lng) + '" data-copy-label="พิกัด GPS" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-[11px] font-mono cursor-pointer">'
+                            + '<i data-lucide="copy" class="w-3 h-3"></i><span>' + escapeHtml(rec.lat) + ', ' + escapeHtml(rec.lng) + '</span>'
+                          + '</button>'
+                        : '')
+                    + '</div>'
+                  : '')
+              + '</div>'
+            : '<p class="text-xs text-slate-400 italic">ยังไม่ได้ระบุที่อยู่หรือพิกัด GPS สำนักงาน</p>')
+          + '</div>';
+
+        const categoriesToShow = state.categoryFilter === 'all'
+          ? CATEGORIES
+          : CATEGORIES.filter(function (c) { return c.key === state.categoryFilter; });
+
+        const categoriesHtml = categoriesToShow.map(function (cat) {
+          const items = rec.contacts.filter(function (c) { return c.category === cat.key; });
+          const itemsHtml = items.length > 0
+            ? items.map(function (c) {
+                const displayName = c.name && c.name.trim() ? c.name.trim() : 'ผู้รับผิดชอบ (ไม่ระบุชื่อ)';
+                const phoneClean = (c.phone || '').replace(/[^0-9+]/g, '');
+                const lineClean = (c.lineId || '').trim().replace(/^@/, '');
+                const avatarHtml = c.photo
+                  ? '<button type="button" data-action="view-photo" data-photo="' + escapeHtml(c.photo) + '" data-caption="' + escapeHtml(displayName) + '" data-subcaption="อ.' + escapeHtml(meta.name) + ' • ' + escapeHtml(cat.label) + '" class="w-11 h-11 rounded-full overflow-hidden border border-slate-200 shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-400 transition">'
+                      + '<img src="' + escapeHtml(c.photo) + '" alt="' + escapeHtml(displayName) + '" class="w-full h-full object-cover" />'
+                    + '</button>'
+                  : '<div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">' + escapeHtml(getInitials(c.name)) + '</div>';
+
+                return (
+                  '<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-2">'
+                  + '<div class="flex items-start justify-between gap-2">'
+                    + '<div class="flex items-start gap-2.5 min-w-0">'
+                      + avatarHtml
+                      + '<div class="min-w-0">'
+                        + '<p class="text-sm font-bold text-slate-900 truncate">' + escapeHtml(displayName) + '</p>'
+                        + (c.role ? '<p class="text-xs text-slate-500 truncate">' + escapeHtml(c.role) + '</p>' : '')
+                      + '</div>'
+                    + '</div>'
+                    + '<div class="flex items-center gap-1 shrink-0">'
+                      + '<button type="button" data-action="edit-contact" data-contact-id="' + c.id + '" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" title="แก้ไข" aria-label="แก้ไข"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>'
+                      + '<button type="button" data-action="delete-contact" data-contact-id="' + c.id + '" class="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer" title="ลบ" aria-label="ลบ"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>'
+                    + '</div>'
+                  + '</div>'
+                  + '<div class="flex flex-wrap items-center gap-1.5">'
+                    + (c.phone
+                      ? '<a href="tel:' + escapeHtml(phoneClean) + '" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium transition">'
+                          + '<i data-lucide="phone" class="w-3.5 h-3.5"></i><span class="font-mono">' + escapeHtml(c.phone) + '</span>'
+                        + '</a>'
+                        + '<button type="button" data-action="copy" data-copy-value="' + escapeHtml(c.phone) + '" data-copy-label="เบอร์โทร" class="p-1.5 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" title="คัดลอกเบอร์โทร" aria-label="คัดลอกเบอร์โทร"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>'
+                      : '')
+                    + (c.lineId
+                      ? '<a href="https://line.me/ti/p/~' + encodeURIComponent(lineClean) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-medium transition">'
+                          + '<i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span class="font-mono">' + escapeHtml(c.lineId) + '</span>'
+                        + '</a>'
+                        + '<button type="button" data-action="copy" data-copy-value="' + escapeHtml(c.lineId) + '" data-copy-label="LINE ID" class="p-1.5 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" title="คัดลอก LINE ID" aria-label="คัดลอก LINE ID"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>'
+                      : '')
+                  + '</div>'
+                  + (c.note ? '<p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">' + escapeHtml(c.note) + '</p>' : '')
+                  + '</div>'
+                );
+              }).join('')
+            : '<p class="text-xs text-slate-400 italic py-2 text-center">ยังไม่มีผู้รับผิดชอบในด้านนี้ (เว้นว่างได้)</p>';
+
+          return (
+            '<div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">'
+            + '<div class="flex items-center justify-between gap-2">'
+              + '<div class="flex items-center gap-2">'
+                + '<div class="w-7 h-7 rounded-lg flex items-center justify-center ' + cat.iconBg + '">'
+                  + '<i data-lucide="' + cat.icon + '" class="w-4 h-4"></i>'
+                + '</div>'
+                + '<h4 class="text-xs sm:text-sm font-bold text-slate-900">งาน' + escapeHtml(cat.label) + ' <span class="font-normal text-slate-500">(' + items.length + ')</span></h4>'
+              + '</div>'
+              + '<button type="button" data-action="add-contact" data-category="' + cat.key + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer">'
+                + '<i data-lucide="user-plus" class="w-3.5 h-3.5"></i><span>เพิ่มผู้รับผิดชอบ</span>'
+              + '</button>'
+            + '</div>'
+            + '<div class="space-y-2">' + itemsHtml + '</div>'
+            + '</div>'
+          );
+        }).join('');
+
+        panel.innerHTML =
+          '<div class="px-5 py-4 bg-emerald-800 text-white flex flex-wrap items-center justify-between gap-2">'
+            + '<div class="min-w-0">'
+              + '<div class="flex items-center gap-2 text-[11px] text-emerald-100">'
+                + '<span class="font-mono bg-white/15 px-2 py-0.5 rounded-md">#' + districtIndex + ' • ' + escapeHtml(meta.id) + '</span>'
+                + '<span>' + escapeHtml(meta.en) + ' • ปณ. ' + escapeHtml(meta.postal) + '</span>'
+              + '</div>'
+              + '<h2 class="text-lg font-bold truncate mt-1">สำนักงานปศุสัตว์อำเภอ' + escapeHtml(meta.name) + '</h2>'
+            + '</div>'
+          + '</div>'
+          + '<div class="p-4 space-y-4 max-h-[540px] overflow-y-auto custom-scrollbar">'
+            + officeSectionHtml
+            + '<div class="space-y-3">' + categoriesHtml + '</div>'
+          + '</div>';
+      }
+
+      function renderContactsList() {
+        const container = document.getElementById('contactsListContainer');
+        const emptyState = document.getElementById('emptyState');
+        const rows = getFilteredContactsFlat();
+
+        document.getElementById('resultSummaryText').textContent = 'พบผู้รับผิดชอบ ' + rows.length + ' รายชื่อ';
+
+        if (rows.length === 0) {
+          container.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        container.innerHTML = rows.map(function (row) {
+          const c = row.contact;
+          const meta = row.district;
+          const cat = CATEGORY_MAP[c.category] || CATEGORIES[2];
+          const displayName = c.name && c.name.trim() ? c.name.trim() : 'ผู้รับผิดชอบ (ไม่ระบุชื่อ)';
+          const phoneClean = (c.phone || '').replace(/[^0-9+]/g, '');
+          const lineClean = (c.lineId || '').trim().replace(/^@/, '');
+          const mapUrl = buildGoogleMapsUrl(row.office);
+
+          const avatarHtml = c.photo
+            ? '<button type="button" data-action="view-photo" data-photo="' + escapeHtml(c.photo) + '" data-caption="' + escapeHtml(displayName) + '" data-subcaption="อ.' + escapeHtml(meta.name) + ' • ' + escapeHtml(cat.label) + '" class="w-12 h-12 rounded-full overflow-hidden border border-slate-200 shrink-0 cursor-pointer">'
+                + '<img src="' + escapeHtml(c.photo) + '" alt="' + escapeHtml(displayName) + '" class="w-full h-full object-cover" />'
+              + '</button>'
+            : '<div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 font-bold text-sm flex items-center justify-center shrink-0">' + escapeHtml(getInitials(c.name)) + '</div>';
+
+          return (
+            '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">'
+            + '<div class="flex items-start justify-between gap-3">'
+              + '<div class="flex items-start gap-3 min-w-0">'
+                + avatarHtml
+                + '<div class="min-w-0">'
+                  + '<div class="flex items-center gap-1.5 flex-wrap">'
+                    + '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-800">อ.' + escapeHtml(meta.name) + '</span>'
+                    + '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ' + cat.badgeClass + '">' + escapeHtml(cat.label) + '</span>'
+                  + '</div>'
+                  + '<h4 class="text-sm font-bold text-slate-900 mt-1 truncate">' + escapeHtml(displayName) + '</h4>'
+                  + (c.role ? '<p class="text-xs text-slate-500 truncate">' + escapeHtml(c.role) + '</p>' : '')
+                + '</div>'
+              + '</div>'
+              + '<button type="button" data-action="jump-district" data-district-id="' + meta.id + '" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 text-xs font-medium transition cursor-pointer shrink-0">ดูอำเภอ</button>'
+            + '</div>'
+            + '<div class="flex flex-wrap items-center gap-2">'
+              + (c.phone
+                ? '<a href="tel:' + escapeHtml(phoneClean) + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium transition">'
+                    + '<i data-lucide="phone" class="w-3.5 h-3.5"></i><span class="font-mono">' + escapeHtml(c.phone) + '</span>'
+                  + '</a>'
+                  + '<button type="button" data-action="copy" data-copy-value="' + escapeHtml(c.phone) + '" data-copy-label="เบอร์โทร" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label="คัดลอกเบอร์โทร"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>'
+                : '')
+              + (c.lineId
+                ? '<a href="https://line.me/ti/p/~' + encodeURIComponent(lineClean) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-medium transition">'
+                    + '<i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span class="font-mono">' + escapeHtml(c.lineId) + '</span>'
+                  + '</a>'
+                  + '<button type="button" data-action="copy" data-copy-value="' + escapeHtml(c.lineId) + '" data-copy-label="LINE ID" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label="คัดลอก LINE ID"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>'
+                : '')
+              + (mapUrl
+                ? '<a href="' + escapeHtml(mapUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">'
+                    + '<i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-700"></i><span>GPS สำนักงาน</span>'
+                  + '</a>'
+                : '')
+            + '</div>'
+            + (c.note ? '<p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">' + escapeHtml(c.note) + '</p>' : '')
+            + '</div>'
+          );
+        }).join('');
+      }
+
+      function renderAll() {
+        updateStats();
+        renderDistrictDropdown();
+
+        const mapSection = document.getElementById('mapWorkspaceSection');
+        const contactsSection = document.getElementById('contactsListSection');
+
+        if (state.viewMode === 'map') {
+          contactsSection.classList.add('hidden');
+          mapSection.classList.remove('hidden');
+          renderSelectedDistrictPanel();
+          renderMapMarkers();
+          if (leafletMap) {
+            setTimeout(function () { leafletMap.invalidateSize(); }, 60);
+          }
+        } else {
+          mapSection.classList.add('hidden');
+          contactsSection.classList.remove('hidden');
+          renderContactsList();
+        }
+
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Office Address & GPS Modal
+      function openOfficeModal(districtId) {
+        const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === districtId; });
+        if (!meta) return;
+        state.selectedDistrictId = districtId;
+        const rec = state.districts[districtId];
+
+        document.getElementById('officeModalSubtitle').textContent = meta.id + ' • ปณ. ' + meta.postal;
+        document.getElementById('officeModalTitle').textContent = 'ที่อยู่และพิกัด GPS อ.' + meta.name;
+        document.getElementById('officeAddressInput').value = rec.address || '';
+        document.getElementById('officePhoneInput').value = rec.officePhone || '';
+        document.getElementById('officeLatInput').value = rec.lat || '';
+        document.getElementById('officeLngInput').value = rec.lng || '';
+        document.getElementById('officeMapUrlInput').value = rec.mapUrl || '';
+        document.getElementById('gpsQuickPaste').value = '';
+        updateGpsPreview();
+
+        document.getElementById('officeModal').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeOfficeModal() {
+        document.getElementById('officeModal').classList.add('hidden');
+      }
+
+      // Contact Form Modal
+      function openContactForm(category, contactId) {
+        const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === state.selectedDistrictId; });
+        if (!meta) return;
+        const rec = state.districts[state.selectedDistrictId];
+
+        state.editingContactId = contactId || null;
+        const existing = contactId
+          ? rec.contacts.find(function (c) { return c.id === contactId; })
+          : null;
+
+        const targetCat = existing ? existing.category : (category || 'movement');
+        const catObj = CATEGORY_MAP[targetCat] || CATEGORIES[0];
+
+        document.getElementById('contactFormSubtitle').textContent = 'อ.' + meta.name + ' • งาน' + catObj.label;
+        document.getElementById('contactFormTitle').textContent = existing ? 'แก้ไขข้อมูลผู้รับผิดชอบ' : 'เพิ่มผู้รับผิดชอบ';
+        document.getElementById('contactCategorySelect').value = targetCat;
+        document.getElementById('contactNameInput').value = existing ? (existing.name || '') : '';
+        document.getElementById('contactRoleInput').value = existing ? (existing.role || '') : '';
+        document.getElementById('contactPhoneInput').value = existing ? (existing.phone || '') : '';
+        document.getElementById('contactLineInput').value = existing ? (existing.lineId || '') : '';
+        document.getElementById('contactNoteInput').value = existing ? (existing.note || '') : '';
+        document.getElementById('contactPhotoInput').value = '';
+        document.getElementById('contactFormError').classList.add('hidden');
+
+        state.pendingPhotoDataUrl = existing ? (existing.photo || '') : '';
+        updateContactPhotoPreview();
+
+        document.getElementById('contactFormModal').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeContactForm() {
+        document.getElementById('contactFormModal').classList.add('hidden');
+        state.editingContactId = null;
+        state.pendingPhotoDataUrl = '';
+      }
+
+      function updateContactPhotoPreview() {
+        const wrap = document.getElementById('contactPhotoPreviewWrap');
+        const removeBtn = document.getElementById('btnRemoveContactPhoto');
+        if (state.pendingPhotoDataUrl) {
+          wrap.innerHTML = '<img src="' + escapeHtml(state.pendingPhotoDataUrl) + '" alt="ตัวอย่างรูปภาพ" class="w-full h-full object-cover" />';
+          removeBtn.classList.remove('hidden');
+        } else {
+          wrap.innerHTML = '<i data-lucide="user" class="w-7 h-7"></i>';
+          removeBtn.classList.add('hidden');
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+
+      function resizeImageFile(file, maxDim, callback) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            callback(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = function () {
+            showToast('ไฟล์รูปภาพไม่ถูกต้อง กรุณาเลือกไฟล์ใหม่', 'error');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // GPS Helpers
+      function parseGpsString(raw) {
+        if (!raw) return null;
+        const match = raw.trim().match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+        if (match) {
+          const lat = parseFloat(match[1]);
+          const lng = parseFloat(match[2]);
+          if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            return { lat: lat.toFixed(6), lng: lng.toFixed(6) };
+          }
+        }
+        return null;
+      }
+
+      function updateGpsPreview() {
+        const lat = document.getElementById('officeLatInput').value.trim();
+        const lng = document.getElementById('officeLngInput').value.trim();
+        const mapUrl = document.getElementById('officeMapUrlInput').value.trim();
+        const row = document.getElementById('gpsPreviewRow');
+        const link = document.getElementById('gpsPreviewLink');
+
+        const url = buildGoogleMapsUrl({ lat: lat, lng: lng, mapUrl: mapUrl });
+        if (url) {
+          link.href = url;
+          row.classList.remove('hidden');
+        } else {
+          row.classList.add('hidden');
+        }
+      }
+
+      // Export & Import
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function exportJson() {
+        const payload = {
+          app: 'ChiangMaiLivestockDirectory',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          districts: state.districts
+        };
+        const dateTag = new Date().toISOString().slice(0, 10);
+        downloadFile(JSON.stringify(payload, null, 2), 'chiangmai-livestock-contacts-' + dateTag + '.json', 'application/json');
+        document.getElementById('exportModal').classList.add('hidden');
+        showToast('ส่งออกไฟล์ JSON เรียบร้อยแล้ว', 'success');
+      }
+
+      function csvEscape(val) {
+        const s = (val === null || val === undefined) ? '' : String(val);
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+
+      function exportCsv() {
+        const headers = ['รหัสอำเภอ', 'อำเภอ', 'ด้านงาน', 'ชื่อ-สกุล', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'LINE ID', 'หมายเหตุ', 'ที่อยู่สำนักงาน', 'เบอร์สำนักงาน', 'ละติจูด', 'ลองจิจูด', 'ลิงก์แผนที่'];
+        const lines = [headers.map(csvEscape).join(',')];
+
+        CHIANG_MAI_DISTRICTS.forEach(function (meta) {
+          const rec = state.districts[meta.id];
+          const mapUrl = buildGoogleMapsUrl(rec);
+          if (rec.contacts.length === 0) {
+            lines.push([
+              meta.id, meta.name, '', '', '', '', '', '',
+              rec.address, rec.officePhone, rec.lat, rec.lng, mapUrl
+            ].map(csvEscape).join(','));
+          } else {
+            rec.contacts.forEach(function (c) {
+              const cat = CATEGORY_MAP[c.category] ? CATEGORY_MAP[c.category].label : c.category;
+              lines.push([
+                meta.id, meta.name, cat, c.name || '', c.role || '', c.phone || '', c.lineId || '', c.note || '',
+                rec.address, rec.officePhone, rec.lat, rec.lng, mapUrl
+              ].map(csvEscape).join(','));
+            });
+          }
+        });
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        downloadFile('\uFEFF' + lines.join('\r\n'), 'chiangmai-livestock-contacts-' + dateTag + '.csv', 'text/csv;charset=utf-8');
+        document.getElementById('exportModal').classList.add('hidden');
+        showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว', 'success');
+      }
+
+      function handleImportJson(file) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (applyRemotePayload(parsed)) {
+              showToast('นำเข้าข้อมูล JSON เรียบร้อยแล้ว', 'success');
+            } else {
+              showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+            }
+          } catch (err) {
+            showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // Bind Events
+      function bindEvents() {
+        // District Dropdown
+        document.getElementById('districtDropdown').addEventListener('change', function (e) {
+          selectDistrict(e.target.value, true);
+        });
+
+        // Reset Map Bounds & Choropleth Metric Selector
+        document.getElementById('btnResetMapBounds').addEventListener('click', fitProvinceBounds);
+        document.getElementById('choroplethMetric').addEventListener('change', function (e) {
+          state.choroplethMetric = e.target.value;
+          renderMapMarkers();
+        });
+
+        // Search
+        const searchInput = document.getElementById('searchInput');
+        const btnClearSearch = document.getElementById('btnClearSearch');
+        searchInput.addEventListener('input', function () {
+          state.searchQuery = searchInput.value;
+          btnClearSearch.classList.toggle('hidden', !state.searchQuery);
+          renderAll();
+        });
+        btnClearSearch.addEventListener('click', function () {
+          searchInput.value = '';
+          state.searchQuery = '';
+          btnClearSearch.classList.add('hidden');
+          renderAll();
+        });
+
+        // View Switcher
+        const viewMapBtn = document.getElementById('viewMapBtn');
+        const viewContactsBtn = document.getElementById('viewContactsBtn');
+        viewMapBtn.addEventListener('click', function () {
+          state.viewMode = 'map';
+          viewMapBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-800 shadow-sm cursor-pointer';
+          viewContactsBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer';
+          renderAll();
+        });
+        viewContactsBtn.addEventListener('click', function () {
+          state.viewMode = 'contacts';
+          viewContactsBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-800 shadow-sm cursor-pointer';
+          viewMapBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer';
+          renderAll();
+        });
+
+        // Category Filter Pills
+        document.querySelectorAll('.cat-filter-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.categoryFilter = btn.getAttribute('data-cat-filter');
+            document.querySelectorAll('.cat-filter-btn').forEach(function (b) {
+              const active = b.getAttribute('data-cat-filter') === state.categoryFilter;
+              b.className = 'cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer '
+                + (active ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+            });
+            renderAll();
+          });
+        });
+
+        // Status Filter
+        document.getElementById('statusFilter').addEventListener('change', function (e) {
+          state.statusFilter = e.target.value;
+          renderAll();
+        });
+
+        // Reset Filters
+        document.getElementById('btnResetFilters').addEventListener('click', function () {
+          state.searchQuery = '';
+          state.categoryFilter = 'all';
+          state.statusFilter = 'all';
+          searchInput.value = '';
+          btnClearSearch.classList.add('hidden');
+          document.getElementById('statusFilter').value = 'all';
+          document.querySelectorAll('.cat-filter-btn').forEach(function (b) {
+            const active = b.getAttribute('data-cat-filter') === 'all';
+            b.className = 'cat-filter-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer '
+              + (active ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+          });
+          renderAll();
+        });
+
+        // Google Sheet Sync Modal & Quick Sync
+        document.getElementById('btnQuickSync').addEventListener('click', function () {
+          if (isInsideAppsScript() || state.gasUrl) {
+            pullFromGoogleSheet(false);
+          } else {
+            document.getElementById('gasUrlInput').value = '';
+            document.getElementById('autoSyncToggle').checked = state.autoSyncEnabled;
+            document.getElementById('autoSyncIntervalSelect').value = String(state.autoSyncSeconds);
+            updateSheetStatusUi();
+            document.getElementById('sheetSyncModal').classList.remove('hidden');
+          }
+        });
+        document.getElementById('btnSheetSyncModal').addEventListener('click', function () {
+          document.getElementById('gasUrlInput').value = state.gasUrl || '';
+          document.getElementById('autoSyncToggle').checked = state.autoSyncEnabled;
+          document.getElementById('autoSyncIntervalSelect').value = String(state.autoSyncSeconds);
+          updateSheetStatusUi();
+          document.getElementById('sheetSyncModal').classList.remove('hidden');
+        });
+        document.getElementById('autoSyncToggle').addEventListener('change', function (e) {
+          state.autoSyncEnabled = e.target.checked;
+          saveAutoSyncPrefs();
+          restartAutoSyncTimer();
+          updateSheetStatusUi();
+        });
+        document.getElementById('autoSyncIntervalSelect').addEventListener('change', function (e) {
+          state.autoSyncSeconds = Number(e.target.value) || 20;
+          saveAutoSyncPrefs();
+          restartAutoSyncTimer();
+          updateSheetStatusUi();
+        });
+        document.getElementById('btnCloseSheetSyncModal').addEventListener('click', function () {
+          document.getElementById('sheetSyncModal').classList.add('hidden');
+        });
+        document.getElementById('sheetSyncModal').addEventListener('click', function (e) {
+          if (e.target.id === 'sheetSyncModal') document.getElementById('sheetSyncModal').classList.add('hidden');
+        });
+        document.getElementById('btnSaveGasUrl').addEventListener('click', function () {
+          const url = document.getElementById('gasUrlInput').value.trim();
+          if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) {
+            showToast('กรุณากรอก URL ของ Google Apps Script ที่ขึ้นต้นด้วย https://script.google.com/', 'error');
+            return;
+          }
+          state.gasUrl = url;
+          try { localStorage.setItem(GAS_URL_KEY, url); } catch (e) {}
+          restartAutoSyncTimer();
+          updateSheetStatusUi();
+          pullFromGoogleSheet(false);
+        });
+        document.getElementById('btnPullFromGas').addEventListener('click', function () {
+          pullFromGoogleSheet(false);
+        });
+        document.getElementById('btnDisconnectGas').addEventListener('click', function () {
+          state.gasUrl = '';
+          state.lastSyncTime = '';
+          try { localStorage.removeItem(GAS_URL_KEY); } catch (e) {}
+          document.getElementById('gasUrlInput').value = '';
+          restartAutoSyncTimer();
+          updateSheetStatusUi();
+          showToast('ยกเลิกการเชื่อมต่อ Google Sheet แล้ว', 'info');
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden && state.autoSyncEnabled && (isInsideAppsScript() || state.gasUrl) && !isAnyEditModalOpen()) {
+            pullFromGoogleSheet(true);
+          }
+        });
+
+        // Demo Toggle
+        document.getElementById('btnToggleDemo').addEventListener('click', function () {
+          if (state.isDemo) {
+            openConfirm('ล้างข้อมูลตัวอย่าง', 'ต้องการล้างข้อมูลตัวอย่างทั้งหมดเพื่อเริ่มกรอกข้อมูลจริงใช่หรือไม่?', clearAllDataToEmpty);
+          } else {
+            const hasExisting = CHIANG_MAI_DISTRICTS.some(function (d) { return districtHasAnyData(state.districts[d.id]); });
+            if (hasExisting) {
+              openConfirm('โหลดข้อมูลตัวอย่าง', 'การโหลดข้อมูลตัวอย่างจะแทนที่ข้อมูลปัจจุบันในหน้านี้ ยืนยันหรือไม่?', loadDemoData);
+            } else {
+              loadDemoData();
+            }
+          }
+        });
+        document.getElementById('btnClearDemoBanner').addEventListener('click', function () {
+          openConfirm('ล้างข้อมูลตัวอย่าง', 'ต้องการล้างข้อมูลตัวอย่างทั้งหมดใช่หรือไม่?', clearAllDataToEmpty);
+        });
+
+        // Export & Import
+        document.getElementById('btnExportMenu').addEventListener('click', function () {
+          document.getElementById('exportModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCloseExportModal').addEventListener('click', function () {
+          document.getElementById('exportModal').classList.add('hidden');
+        });
+        document.getElementById('btnDownloadJson').addEventListener('click', exportJson);
+        document.getElementById('btnDownloadCsv').addEventListener('click', exportCsv);
+
+        const importFileInput = document.getElementById('importFileInput');
+        document.getElementById('btnImportJson').addEventListener('click', function () {
+          importFileInput.value = '';
+          importFileInput.click();
+        });
+        importFileInput.addEventListener('change', function (e) {
+          if (e.target.files && e.target.files[0]) handleImportJson(e.target.files[0]);
+        });
+
+        // Delegated Click Actions
+        document.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+
+          if (action === 'open-office-modal') {
+            openOfficeModal(btn.getAttribute('data-district-id') || state.selectedDistrictId);
+          } else if (action === 'jump-district') {
+            const did = btn.getAttribute('data-district-id');
+            state.viewMode = 'map';
+            viewMapBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-800 shadow-sm cursor-pointer';
+            viewContactsBtn.className = 'flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer';
+            renderAll();
+            selectDistrict(did, true);
+          } else if (action === 'copy') {
+            copyText(btn.getAttribute('data-copy-value'), btn.getAttribute('data-copy-label') || 'ข้อมูล');
+          } else if (action === 'add-contact') {
+            openContactForm(btn.getAttribute('data-category'), null);
+          } else if (action === 'edit-contact') {
+            openContactForm(null, btn.getAttribute('data-contact-id'));
+          } else if (action === 'delete-contact') {
+            const cid = btn.getAttribute('data-contact-id');
+            openConfirm('ลบรายชื่อผู้รับผิดชอบ', 'ต้องการลบรายชื่อผู้รับผิดชอบนี้ออกจากอำเภอใช่หรือไม่?', function () {
+              const rec = state.districts[state.selectedDistrictId];
+              rec.contacts = rec.contacts.filter(function (c) { return c.id !== cid; });
+              saveState();
+              renderAll();
+              pushToGoogleSheet('deleteContact', { contact_id: cid });
+              showToast('ลบรายชื่อผู้รับผิดชอบแล้ว', 'info');
+            });
+          } else if (action === 'view-photo') {
+            document.getElementById('lightboxImg').src = btn.getAttribute('data-photo');
+            document.getElementById('lightboxCaption').textContent = btn.getAttribute('data-caption') || '';
+            document.getElementById('lightboxSubcaption').textContent = btn.getAttribute('data-subcaption') || '';
+            document.getElementById('lightboxModal').classList.remove('hidden');
+          }
+        });
+
+        // Office Modal Controls
+        document.getElementById('btnCloseOfficeModal').addEventListener('click', closeOfficeModal);
+        document.getElementById('btnCancelOfficeModal').addEventListener('click', closeOfficeModal);
+        document.getElementById('officeModal').addEventListener('click', function (e) {
+          if (e.target.id === 'officeModal') closeOfficeModal();
+        });
+
+        document.getElementById('btnParseGps').addEventListener('click', function () {
+          const raw = document.getElementById('gpsQuickPaste').value;
+          const parsed = parseGpsString(raw);
+          if (parsed) {
+            document.getElementById('officeLatInput').value = parsed.lat;
+            document.getElementById('officeLngInput').value = parsed.lng;
+            updateGpsPreview();
+            showToast('แยกพิกัด GPS สำเร็จแล้ว', 'success');
+          } else if (/^https?:\/\//i.test(raw.trim())) {
+            document.getElementById('officeMapUrlInput').value = raw.trim();
+            updateGpsPreview();
+            showToast('บันทึกลิงก์ Google Maps แล้ว', 'info');
+          } else {
+            showToast('ไม่พบตัวเลขพิกัด กรุณาวางเช่น 18.7883, 98.9853', 'error');
+          }
+        });
+
+        document.getElementById('btnUseCurrentGps').addEventListener('click', function () {
+          if (!navigator.geolocation) {
+            showToast('เบราว์เซอร์นี้ไม่รองรับการดึงพิกัด GPS อัตโนมัติ', 'error');
+            return;
+          }
+          showToast('กำลังดึงพิกัด GPS ปัจจุบัน...', 'info');
+          navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              document.getElementById('officeLatInput').value = pos.coords.latitude.toFixed(6);
+              document.getElementById('officeLngInput').value = pos.coords.longitude.toFixed(6);
+              updateGpsPreview();
+              showToast('ดึงพิกัดปัจจุบันเรียบร้อยแล้ว', 'success');
+            },
+            function () {
+              showToast('ไม่สามารถเข้าถึงตำแหน่งได้ กรุณากรอกหรือวางพิกัดด้วยตนเอง', 'error');
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
+
+        document.getElementById('officeLatInput').addEventListener('input', updateGpsPreview);
+        document.getElementById('officeLngInput').addEventListener('input', updateGpsPreview);
+        document.getElementById('officeMapUrlInput').addEventListener('input', updateGpsPreview);
+
+        document.getElementById('btnClearGps').addEventListener('click', function () {
+          document.getElementById('officeLatInput').value = '';
+          document.getElementById('officeLngInput').value = '';
+          document.getElementById('officeMapUrlInput').value = '';
+          document.getElementById('gpsQuickPaste').value = '';
+          updateGpsPreview();
+        });
+
+        document.getElementById('btnSaveOfficeInfo').addEventListener('click', function () {
+          const did = state.selectedDistrictId;
+          const rec = state.districts[did];
+          rec.address = document.getElementById('officeAddressInput').value.trim();
+          rec.officePhone = document.getElementById('officePhoneInput').value.trim();
+          rec.lat = document.getElementById('officeLatInput').value.trim();
+          rec.lng = document.getElementById('officeLngInput').value.trim();
+          rec.mapUrl = document.getElementById('officeMapUrlInput').value.trim();
+          saveState();
+          closeOfficeModal();
+          renderAll();
+          pushToGoogleSheet('saveOffice', {
+            district_id: did,
+            address: rec.address,
+            office_phone: rec.officePhone,
+            lat: rec.lat,
+            lng: rec.lng,
+            map_url: rec.mapUrl
+          });
+          showToast('บันทึกที่อยู่และพิกัด GPS เรียบร้อยแล้ว', 'success');
+        });
+
+        // Contact Form Controls
+        document.getElementById('btnCloseContactForm').addEventListener('click', closeContactForm);
+        document.getElementById('btnCancelContactForm').addEventListener('click', closeContactForm);
+        document.getElementById('contactFormModal').addEventListener('click', function (e) {
+          if (e.target.id === 'contactFormModal') closeContactForm();
+        });
+
+        document.getElementById('contactPhotoInput').addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          resizeImageFile(file, 320, function (dataUrl) {
+            state.pendingPhotoDataUrl = dataUrl;
+            updateContactPhotoPreview();
+          });
+        });
+
+        document.getElementById('btnRemoveContactPhoto').addEventListener('click', function () {
+          state.pendingPhotoDataUrl = '';
+          document.getElementById('contactPhotoInput').value = '';
+          updateContactPhotoPreview();
+        });
+
+        document.getElementById('contactForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const did = state.selectedDistrictId;
+          const meta = CHIANG_MAI_DISTRICTS.find(function (d) { return d.id === did; });
+          const category = document.getElementById('contactCategorySelect').value;
+          const name = document.getElementById('contactNameInput').value.trim();
+          const role = document.getElementById('contactRoleInput').value.trim();
+          const phone = document.getElementById('contactPhoneInput').value.trim();
+          const lineId = document.getElementById('contactLineInput').value.trim();
+          const note = document.getElementById('contactNoteInput').value.trim();
+          const errBox = document.getElementById('contactFormError');
+
+          if (!name && !phone && !lineId && !role && !note && !state.pendingPhotoDataUrl) {
+            errBox.textContent = 'กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง (เช่น เบอร์โทรศัพท์, LINE ID หรือชื่อผู้รับผิดชอบ)';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          errBox.classList.add('hidden');
+
+          const rec = state.districts[did];
+          const contactRecord = {
+            id: state.editingContactId || generateId(),
+            category: category,
+            name: name,
+            role: role,
+            phone: phone,
+            lineId: lineId,
+            note: note,
+            photo: state.pendingPhotoDataUrl
+          };
+
+          if (state.editingContactId) {
+            const idx = rec.contacts.findIndex(function (c) { return c.id === state.editingContactId; });
+            if (idx !== -1) rec.contacts[idx] = contactRecord;
+          } else {
+            rec.contacts.push(contactRecord);
+          }
+
+          saveState();
+          closeContactForm();
+          renderAll();
+          pushToGoogleSheet('saveContact', {
+            contact_id: contactRecord.id,
+            district_id: did,
+            district_name: meta ? meta.name : '',
+            category: contactRecord.category,
+            name: contactRecord.name,
+            role: contactRecord.role,
+            phone: contactRecord.phone,
+            line_id: contactRecord.lineId,
+            note: contactRecord.note,
+            photo_base64: contactRecord.photo
+          });
+          showToast('บันทึกข้อมูลผู้รับผิดชอบเรียบร้อยแล้ว', 'success');
+        });
+
+        // Confirm & Lightbox
+        document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+        document.getElementById('btnConfirmOk').addEventListener('click', function () {
+          const cb = confirmCallback;
+          closeConfirm();
+          if (typeof cb === 'function') cb();
+        });
+        document.getElementById('btnCloseLightbox').addEventListener('click', function () {
+          document.getElementById('lightboxModal').classList.add('hidden');
+        });
+        document.getElementById('lightboxModal').addEventListener('click', function (e) {
+          if (e.target.id === 'lightboxModal') document.getElementById('lightboxModal').classList.add('hidden');
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          if (!document.getElementById('lightboxModal').classList.contains('hidden')) {
+            document.getElementById('lightboxModal').classList.add('hidden');
+          } else if (!document.getElementById('confirmModal').classList.contains('hidden')) {
+            closeConfirm();
+          } else if (!document.getElementById('contactFormModal').classList.contains('hidden')) {
+            closeContactForm();
+          } else if (!document.getElementById('officeModal').classList.contains('hidden')) {
+            closeOfficeModal();
+          } else if (!document.getElementById('sheetSyncModal').classList.contains('hidden')) {
+            document.getElementById('sheetSyncModal').classList.add('hidden');
+          } else if (!document.getElementById('exportModal').classList.contains('hidden')) {
+            document.getElementById('exportModal').classList.add('hidden');
+          }
+        });
+      }
+
+      // Init
+      loadState();
+      initMap();
+      bindEvents();
+      renderAll();
+      if (isInsideAppsScript() || state.gasUrl) {
+        pullFromGoogleSheet(true);
+        restartAutoSyncTimer();
+      }
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
