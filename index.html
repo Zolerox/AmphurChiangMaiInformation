@@ -577,11 +577,25 @@
       background-color: rgba(255, 255, 255, 0.72) !important;
       border-color: rgba(6, 95, 70, 0.25) !important;
     }
-    /* Keep white text on map zoom/reset buttons & dropdown inside dark mode */
-    html[data-theme="dark"] [class*="bg-slate-50/"] select {
-      background-color: rgba(15, 38, 32, 0.90) !important;
-      color: #f8fafc !important;
-      border-color: rgba(6, 95, 70, 0.25) !important;
+    /* Keep white text & white chevron icon on map metric dropdown inside dark mode */
+    html[data-theme="dark"] [class*="bg-slate-50/"] select,
+    html[data-theme="dark"] [class*="bg-slate-50/"] select.text-slate-700,
+    html[data-theme="dark"] [class*="bg-slate-50/"] select.text-slate-900,
+    html[data-theme="dark"] [class*="bg-slate-50/"] #choroplethMetricSelect {
+      background-color: rgba(15, 38, 32, 0.92) !important;
+      color: #ffffff !important;
+      border-color: rgba(167, 243, 208, 0.28) !important;
+    }
+    html[data-theme="dark"] [class*="bg-slate-50/"] select option {
+      background-color: #0f2620 !important;
+      color: #ffffff !important;
+    }
+    html[data-theme="dark"] [class*="bg-slate-50/"] select + svg,
+    html[data-theme="dark"] [class*="bg-slate-50/"] select ~ svg,
+    html[data-theme="dark"] [class*="bg-slate-50/"] select + i,
+    html[data-theme="dark"] [class*="bg-slate-50/"] select ~ i {
+      color: #ffffff !important;
+      stroke: #ffffff !important;
     }
 
     html[data-theme="dark"] input:not([type="checkbox"]),
