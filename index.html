@@ -231,7 +231,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
         <!-- District Dropdown -->
         <div class="lg:col-span-4">
-          <label for="districtDropdown" class="block text-[11px] font-semibold text-slate-500 mb-1">เลือกอำเภอ (Dropdown ครบ 25 อำเภอ)</label>
+          <label for="districtDropdown" class="block text-[11px] font-semibold text-slate-500 mb-1">เลือกอำเภอ</label>
           <div class="relative">
             <i data-lucide="map-pin" class="w-4 h-4 text-emerald-700 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             <select id="districtDropdown" class="w-full pl-9 pr-8 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition cursor-pointer">
@@ -1439,7 +1439,7 @@
         filteredList.forEach(function (d) { filteredSet[d.id] = true; });
 
         document.getElementById('mapMatchSummary').textContent =
-          'แผนที่ครบทั้ง 25 อำเภอ (ตรงเงื่อนไข ' + filteredList.length + ' อำเภอ) • คลิกพื้นที่อำเภอเพื่อเลือก';
+          'คลิกพื้นที่อำเภอเพื่อเลือก';
 
         if (choroplethLayer) {
           leafletMap.removeLayer(choroplethLayer);
