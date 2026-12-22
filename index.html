@@ -770,11 +770,16 @@
                   const rec = parsed.districts[d.id];
                   state.districts[d.id] = {
                     address: typeof rec.address === 'string' ? rec.address : '',
-                    officePhone: typeof rec.officePhone === 'string' ? rec.officePhone : '',
+                    officePhone: typeof rec.officePhone === 'string' ? decodeSheetText(rec.officePhone) : '',
                     lat: typeof rec.lat === 'string' ? rec.lat : '',
                     lng: typeof rec.lng === 'string' ? rec.lng : '',
                     mapUrl: typeof rec.mapUrl === 'string' ? rec.mapUrl : '',
-                    contacts: Array.isArray(rec.contacts) ? rec.contacts : []
+                    contacts: Array.isArray(rec.contacts) ? rec.contacts.map(function (c) {
+                return Object.assign({}, c, {
+                  phone: decodeSheetText(c.phone),
+                  lineId: decodeSheetText(c.lineId)
+                });
+              }) : []
                   };
                 }
               });
@@ -1009,7 +1014,7 @@
           officesPayload.push({
             district_id: did,
             address: rec.address || '',
-            office_phone: rec.officePhone || '',
+            office_phone: encodeSheetText(rec.officePhone),
             lat: rec.lat || '',
             lng: rec.lng || '',
             map_url: rec.mapUrl || ''
@@ -1022,8 +1027,8 @@
               category: c.category || 'other',
               name: c.name || '',
               role: c.role || '',
-              phone: c.phone || '',
-              line_id: c.lineId || '',
+              phone: encodeSheetText(c.phone),
+              line_id: encodeSheetText(c.lineId),
               note: c.note || '',
               photo_base64: c.photo || ''
             });
@@ -1090,6 +1095,18 @@
       }
 
       // Utilities
+      function encodeSheetText(val) {
+        const s = (val === null || val === undefined) ? '' : String(val).trim();
+        if (!s) return '';
+        if (s.charAt(0) === "'") return s;
+        return /^0\d+$/.test(s) ? ("'" + s) : s;
+      }
+
+      function decodeSheetText(val) {
+        const s = (val === null || val === undefined) ? '' : String(val);
+        return s.charAt(0) === "'" ? s.slice(1) : s;
+      }
+
       function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -2310,7 +2327,7 @@
           pushToGoogleSheet('saveOffice', {
             district_id: did,
             address: rec.address,
-            office_phone: rec.officePhone,
+            office_phone: encodeSheetText(rec.officePhone),
             lat: rec.lat,
             lng: rec.lng,
             map_url: rec.mapUrl
@@ -2393,8 +2410,8 @@
             category: contactRecord.category,
             name: contactRecord.name,
             role: contactRecord.role,
-            phone: contactRecord.phone,
-            line_id: contactRecord.lineId,
+            phone: encodeSheetText(contactRecord.phone),
+            line_id: encodeSheetText(contactRecord.lineId),
             note: contactRecord.note,
             photo_base64: contactRecord.photo
           });
