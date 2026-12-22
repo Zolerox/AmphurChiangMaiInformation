@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "ทำเนียบผู้ประสานงาน ปศุสัตว์อำเภอ จ.เชียงใหม่ (25 อำเภอ)",
   "short_name": "ปศุสัตว์ ชม.",
   "description": "ค้นหาเบอร์โทรศัพท์ LINE ID รูปบุคคลอ้างอิง และพิกัด GPS สำนักงานปศุสัตว์อำเภอทั้ง 25 อำเภอ จังหวัดเชียงใหม่",
@@ -6,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f8fafc",
+  "background_color": "#eaf6f1",
   "theme_color": "#065f46",
   "lang": "th",
   "icons": [
@@ -14,13 +15,25 @@
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
